@@ -1,11 +1,12 @@
 <script>
   import { store } from '../lib/store.svelte.js'
   import { addDays, parseDay, toDayStr, shortLabel, weekday, WEEKDAYS } from '../lib/dates.js'
-  import { checkinId, timesLabel } from '../lib/logic.js'
+  import { checkinId, timesLabel, FREEZES_PER_WEEK } from '../lib/logic.js'
   import { daysBetween, habitStats, rollingRate, habitWeekdays } from '../lib/stats.js'
   import { tip } from '../lib/tooltip.svelte.js'
   import TrendChart from './TrendChart.svelte'
   import HabitInfo from './HabitInfo.svelte'
+  import HowItWorks from './HowItWorks.svelte'
 
   let { habit } = $props()
 
@@ -39,18 +40,6 @@
   const stats = $derived(habitStats(habit, days, d, today))
   const trend = $derived(rollingRate(stats.cells))
   const byWeekday = $derived(habitWeekdays(stats.cells))
-  const restDays = $derived(stats.cells.filter((c) => c.status === 'off').length)
-
-  // How often each backup was used in the range.
-  const backupUse = $derived.by(() => {
-    const counts = new Map()
-    for (const c of stats.cells) {
-      if (c.status !== 'backup') continue
-      const name = d.checkinByKey.get(checkinId(habit.id, c.day))?.backup || 'Backup'
-      counts.set(name, (counts.get(name) ?? 0) + 1)
-    }
-    return [...counts].sort((a, b) => b[1] - a[1])
-  })
 
   // The calendar shows whole months. Days outside the range are empty.
   const months = $derived.by(() => {
@@ -70,17 +59,21 @@
   })
 
   const pct = (r) => (r === null ? '–' : `${Math.round(r * 100)}%`)
-  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
   const STATUS_TEXT = { done: 'done', backup: 'backup done', missed: 'not done', open: 'not done yet', off: 'rest day', none: '' }
 
   function describeTrend(i) {
     const c = stats.cells[i]
     const v = trend[i]
-    const share = v === null ? 'no planned days' : `${pct(v)} done`
-    return `${shortLabel(c.day)}: ${share} in the 7 days up to this day. This day: ${STATUS_TEXT[c.status] || 'no data'}.`
+    const share = v === null ? 'nothing planned' : `${pct(v)} done (last 7 days)`
+    return `${shortLabel(c.day)}: ${share}`
   }
 
   function cellTip(c) {
+    const text = dayText(c)
+    return c.frozen ? `${text} · covered by a freeze` : text
+  }
+
+  function dayText(c) {
     if (c.status === 'none') return shortLabel(c.day)
     if (stats.target && !stats.multi && c.total && c.status !== 'backup') return `${shortLabel(c.day)}: ${c.count ?? 0} of ${stats.target}${habit.unit ? ` ${habit.unit}` : ''}`
     if (stats.multi && c.total) return `${shortLabel(c.day)}: ${Math.round((c.done / c.total) * 100)}% of the times done`
@@ -108,17 +101,27 @@
 </div>
 
 <div class="tiles">
-  <div class="tile card" {@attach tip('Your current streak: days in a row up to today. Rest days do not break it.')}>
+  <div class="tile card">
     <span class="label">Current streak</span>
     <span class="value">🔥 {stats.current}</span>
     <span class="sub">{stats.current === 1 ? 'day' : 'days'}</span>
   </div>
-  <div class="tile card" {@attach tip('The longest streak in this range.')}>
+  <div class="tile card" {@attach tip('In this range')}>
     <span class="label">Best streak</span>
     <span class="value">{stats.best}</span>
     <span class="sub">{stats.best === 1 ? 'day' : 'days'}</span>
   </div>
-  <div class="tile card" {@attach tip('Done or backup done, out of the days this habit was planned. Rest days are not counted.')}>
+  <div
+    class="tile card"
+    {@attach tip(`${stats.usedThisWeek} of ${FREEZES_PER_WEEK} used this week`)}
+  >
+    <span class="label">Streak freezes</span>
+    <span class="value">🧊 {stats.freezes}</span>
+    <span class="sub">
+      saved · next in {stats.nextFreezeIn} {stats.nextFreezeIn === 1 ? 'day' : 'days'}
+    </span>
+  </div>
+  <div class="tile card">
     <span class="label">Done</span>
     <span class="value">{pct(stats.rate)}</span>
     <span class="sub">
@@ -126,24 +129,20 @@
     </span>
   </div>
   {#if stats.target}
-    <div class="tile card" {@attach tip('The mean count on the days this habit was planned. Rest days are not counted.')}>
+    <div class="tile card">
       <span class="label">Average</span>
       <span class="value">{stats.avgCount === null ? '–' : Math.round(stats.avgCount * 10) / 10}</span>
       <span class="sub">of {stats.target}{habit.unit ? ` ${habit.unit}` : ''} a day</span>
     </div>
   {/if}
-  <div class="tile card" {@attach tip('Days when the smaller backup version was done. Backups count for the streak.')}>
-    <span class="label">Backups</span>
-    <span class="value">{stats.backup}</span>
-    <span class="sub">{plural(restDays, 'rest day')}</span>
-  </div>
 </div>
 
-{#if backupUse.length}
+{#if stats.frozenInRange.length || stats.earnedInRange.length}
   <p class="small muted backups">
-    Backups used: {#each backupUse as [name, count], i (name)}{i ? ' · ' : ''}{name} × {count}{/each}
+    🧊 In this range: {stats.earnedInRange.length} earned, {stats.frozenInRange.length} used.
   </p>
 {/if}
+
 
 <section class="card block">
   <h2 class="h">Trend</h2>
@@ -171,6 +170,7 @@
       <span><i class="cell s-done"></i> done</span>
       <span><i class="cell s-backup"></i> backup</span>
       <span><i class="cell s-missed"></i> not done</span>
+      <span><i class="cell s-frozen"></i> freeze</span>
       <span><i class="cell s-off"></i> rest</span>
     </div>
     <div class="months">
@@ -183,12 +183,12 @@
             {#each m.days as c (c.day)}
               {#if (stats.multi || stats.target) && (c.total || c.status === 'missed')}
                 <i
-                  class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed', today: c.day === today }]}
+                  class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' && !c.frozen, frozen: c.frozen && c.done === 0, today: c.day === today }]}
                   style:--p={c.done ? 20 + (80 * c.done) / c.total : 0}
                   {@attach tip(cellTip(c))}
                 ></i>
               {:else}
-                <i class={['cell', `s-${c.status}`, { today: c.day === today }]} {@attach tip(cellTip(c))}></i>
+                <i class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`, { today: c.day === today }]} {@attach tip(cellTip(c))}></i>
               {/if}
             {/each}
           </div>
@@ -203,9 +203,11 @@
   <HabitInfo {habit} day={today} checkable={false} />
 </section>
 
+<HowItWorks />
+
 {#snippet bar(w)}
   <li
-    {@attach tip(w.counted ? `${WEEKDAYS[w.weekday]}: done ${w.done} of ${w.counted} planned ${stats.multi ? 'times' : 'days'}.` : `Not planned on ${WEEKDAYS[w.weekday]} in this range.`)}
+    {@attach tip(w.counted ? `${w.done} of ${w.counted} done` : 'Not planned')}
   >
     <span class="bl">{WEEKDAYS[w.weekday]}</span>
     <span class="track"><span class="fill" style:width={`${(w.rate ?? 0) * 100}%`}></span></span>

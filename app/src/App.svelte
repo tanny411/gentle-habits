@@ -10,6 +10,10 @@
   import Progress from './views/Progress.svelte'
   import Tooltip from './components/Tooltip.svelte'
   import HabitSheet from './components/HabitSheet.svelte'
+  import Celebration from './components/Celebration.svelte'
+  import TimerPill from './components/TimerPill.svelte'
+  import PlanTomorrow from './components/PlanTomorrow.svelte'
+  import Settings from './views/Settings.svelte'
 
   const tabs = [
     { key: 'today', label: 'Today', view: Today },
@@ -18,6 +22,7 @@
     { key: 'habits', label: 'Habits', view: Habits },
     { key: 'routines', label: 'Routines', view: Routines },
     { key: 'data', label: 'Your data', view: Data },
+    { key: 'settings', label: 'Settings', view: Settings },
   ]
 
   // The address is '#tab' or '#tab/param', for example '#progress/hab-read'.
@@ -33,7 +38,9 @@
 
 <svelte:window onhashchange={() => (route = fromHash())} />
 <Tooltip />
-{#if store.data.ready}<HabitSheet />{/if}
+{#if store.data.ready}<HabitSheet /><PlanTomorrow />{/if}
+<Celebration />
+<TimerPill />
 
 <div class="shell">
   <nav aria-label="Main">

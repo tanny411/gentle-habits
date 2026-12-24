@@ -3,6 +3,7 @@
   import { newId } from '../lib/db.js'
   import { addDays, shortLabel } from '../lib/dates.js'
   import { ALL, timesOf } from '../lib/logic.js'
+  import { openPlan } from '../lib/plan.svelte.js'
 
   const d = $derived(store.data)
   const day = $derived(store.clock.day)
@@ -60,6 +61,7 @@
 <header class="head">
   <h1>Rest days</h1>
   <p class="muted">Choose what you will not do, and when. Rest days never break a streak.</p>
+  <div class="quick"><button class="primary" onclick={openPlan}>🌙 Plan tomorrow</button></div>
 </header>
 
 <form class="card stack" onsubmit={submit}>
@@ -127,6 +129,10 @@
 </section>
 
 <style>
+  .quick {
+    margin-top: 0.75rem;
+  }
+
   .head {
     margin-bottom: 1.25rem;
   }

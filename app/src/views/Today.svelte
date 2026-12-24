@@ -1,11 +1,13 @@
 <script>
   import { tip } from '../lib/tooltip.svelte.js'
   import { store, remove, reorder } from '../lib/store.svelte.js'
-  import { longLabel, addDays, weekday } from '../lib/dates.js'
+  import { longLabel, addDays, weekday, timeToMinutes } from '../lib/dates.js'
   import { currentGroupId, dayStatus, slotStatus, slotsOf, slotsOn, slotId, timesOf, sortKey, isScheduled, planFor, checkinId } from '../lib/logic.js'
   import HabitCard from '../components/HabitCard.svelte'
   import RoutineChecklist from '../components/RoutineChecklist.svelte'
   import SortableList from '../components/SortableList.svelte'
+  import { celebrate } from '../lib/celebrate.svelte.js'
+  import { plan, openPlan, dismissPlan } from '../lib/plan.svelte.js'
 
   // The address can name a day, for example '#today/2026-12-20'. Without a day, the page shows today.
   let { param = null } = $props()
@@ -31,6 +33,11 @@
 
   let oneAtATime = $state(readSetting('oneAtATime', true))
   $effect(() => writeSetting('oneAtATime', oneAtATime))
+
+  // Hide done items, so that only what is left shows.
+  let hideDone = $state(readSetting('hideDone', false))
+  $effect(() => writeSetting('hideDone', hideDone))
+  const shown = (list) => (hideDone ? list.filter((x) => x.status === 'open') : list)
 
   function go(n) {
     const target = addDays(day, n)
@@ -114,6 +121,33 @@
     return { text: plan?.note ? `rest day: ${plan.note}` : 'rest day' }
   }
 
+  // Celebrate when something becomes done on this page. A whole time of day gets the big one.
+  // seen is not reactive: it only remembers the last state, so that the first load and a change of day do not celebrate.
+  let seen = { day: null, finished: new Set(), complete: new Set() }
+  $effect(() => {
+    const finished = new Set(items.filter((x) => x.status === 'done' || x.status === 'backup').map((x) => x.id))
+    const complete = new Set(sections.filter((s) => s.active.length && !s.open.length).map((s) => s.group.id))
+    const before = seen
+    seen = { day, finished, complete }
+    if (before.day !== day) return
+    if ([...complete].some((id) => !before.complete.has(id))) celebrate('big')
+    else if ([...finished].some((id) => !before.finished.has(id))) celebrate('small')
+  })
+
+  // In the evening, offer to plan tomorrow. Evening starts with the second-to-last time of day.
+  const tomorrow = $derived(addDays(today, 1))
+  const eveningStart = $derived.by(() => {
+    const starts = d.groups.map((g) => timeToMinutes(g.start)).sort((a, b) => a - b)
+    return starts.length >= 2 ? starts.at(-2) : 18 * 60
+  })
+  const offerPlan = $derived(
+    isToday &&
+      store.clock.minutes >= eveningStart &&
+      plan.plannedFor !== tomorrow &&
+      plan.dismissedFor !== today &&
+      d.habits.some((h) => !h.hidden && isScheduled(h, tomorrow)),
+  )
+
   const subtitle = $derived(
     isToday
       ? 'Just the next small thing. Nothing else needs your attention right now.'
@@ -141,6 +175,25 @@
   <p class="muted">{subtitle}</p>
 </header>
 
+{#if offerPlan}
+  <div class="card plan-offer row">
+    <span>🌙 Want to plan tomorrow? It takes 30 seconds.</span>
+    <span class="grow"></span>
+    <button class="primary small" onclick={openPlan}>Plan tomorrow</button>
+    <button class="quiet small" onclick={() => dismissPlan(today)}>Not now</button>
+  </div>
+{/if}
+
+<div class="row options">
+  <label class="row small muted toggle">
+    <input type="checkbox" bind:checked={hideDone} />
+    Hide done
+  </label>
+  {#if hideDone && everything.finished.length}
+    <span class="small muted">· {everything.finished.length} done and hidden</span>
+  {/if}
+</div>
+
 <div class="groups" role="tablist" aria-label="Time of day">
   {#each sections as s (s.group.id)}
     <button role="tab" aria-selected={tab === s.group.id} class={['group', { selected: tab === s.group.id }]} onclick={() => (picked = s.group.id)}>
@@ -159,7 +212,7 @@
     {#if !everything.active.length}
       <div class="card calm">Nothing planned on this day. Enjoy the space. 🍃</div>
     {/if}
-    {@render cards(everything.active, true)}
+    {@render cards(shown(everything.active), true)}
     {@render resting(everything)}
   </section>
 
@@ -180,7 +233,7 @@
         <h2 class="sub">🕒 Any time</h2>
         {@render count(anytime.done, anytime.active.length)}
       </div>
-      {@render cards(anytime.active, false)}
+      {@render cards(shown(anytime.active), false)}
       {@render resting(anytime)}
     </section>
   {/if}
@@ -199,9 +252,9 @@
     {#if oneAtATime && !future && focus.open.length > 1}
       {@render card(focus.open[0], false)}
       <p class="muted small">{focus.open.length - 1} more after this one.</p>
-      {#each focus.finished as x (x.id)}{@render card(x, false)}{/each}
+      {#if !hideDone}{#each focus.finished as x (x.id)}{@render card(x, false)}{/each}{/if}
     {:else}
-      {@render cards(focus.active, false)}
+      {@render cards(shown(focus.active), false)}
     {/if}
     {@render resting(focus)}
   </section>
@@ -223,7 +276,7 @@
   {#if total}
     <span
       class={['count', { all: done === total }]}
-      {@attach tip(done === total ? 'Everything planned here is done.' : `${done} of ${total} planned habits are done.`)}
+      {@attach tip(done === total ? 'All done' : `${done} of ${total} done`)}
     >{done === total ? '✓' : `${done}/${total}`}</span>
   {/if}
 {/snippet}
@@ -358,6 +411,20 @@
 
   .anytime {
     margin-bottom: 2rem;
+  }
+
+  .plan-offer {
+    background: var(--accent-soft);
+    border-color: transparent;
+    margin-bottom: 1rem;
+  }
+
+  .options {
+    margin-bottom: 0.5rem;
+  }
+
+  .grow {
+    flex: 1;
   }
 
   .start {

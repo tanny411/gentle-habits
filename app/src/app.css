@@ -214,3 +214,10 @@ label.field > select {
 .g.zero {
   box-shadow: inset 0 0 0 1.5px var(--rose);
 }
+
+/* A missed day that a streak freeze covered. */
+.s-frozen,
+.cell.frozen {
+  background: color-mix(in srgb, var(--sky) 45%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--sky);
+}

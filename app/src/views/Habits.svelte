@@ -123,7 +123,7 @@
               {h.hidden ? 'Hidden' : multi(h) ? `${slotsOf(h, d).length} times a day · ${timesLabel(h, d) || 'see routines'}` : daysText(h.days)}{h.backups?.length ? ' · has backup' : ''}
             </span>
           </button>
-          <a class="small progress" href={`#progress/${h.id}`} aria-label="Progress of {h.name}" {@attach tip('See the progress of this habit')}>📈</a>
+          <a class="small progress" href={`#progress/${h.id}`} aria-label="Progress of {h.name}" {@attach tip('See progress')}>📈</a>
           <button class="quiet small eye" onclick={() => patch('habits', h, { hidden: !h.hidden })}>
             {h.hidden ? 'Show' : 'Hide'}
           </button>

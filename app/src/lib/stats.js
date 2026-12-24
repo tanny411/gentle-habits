@@ -1,5 +1,5 @@
 import { addDays, weekday } from './dates.js'
-import { dayProgress, streak, slotsOf, targetOf } from './logic.js'
+import { dayProgress, streakInfo, slotsOf, targetOf } from './logic.js'
 
 export function daysBetween(from, to) {
   const out = []
@@ -51,19 +51,12 @@ function summary(cells) {
   }
 }
 
-// The longest run of done days in the list. Rest days do not break a run.
-function bestRun(statuses) {
-  let best = 0
-  let run = 0
-  for (const s of statuses) {
-    if (isDone(s)) best = Math.max(best, ++run)
-    else if (s === 'missed') run = 0
-  }
-  return best
-}
-
+// best is the longest streak reached on a day in the range. It counts streak freezes like the current streak does.
+// frozen marks a missed day that a streak freeze covered.
 export function habitStats(habit, days, data, today) {
-  const cells = days.map((day) => ({ day, ...cellProgress(habit, day, data, today) }))
+  const info = streakInfo(habit, data, today)
+  const cells = days.map((day) => ({ day, ...cellProgress(habit, day, data, today), frozen: info.frozen.has(day) }))
+  const inRange = new Set(days)
   // For a counter: the mean count on the counted days.
   const counted = cells.filter((c) => isCounted(c.status))
   return {
@@ -73,8 +66,13 @@ export function habitStats(habit, days, data, today) {
     target: targetOf(habit),
     avgCount: counted.length ? counted.reduce((n, c) => n + (c.count ?? 0), 0) / counted.length : null,
     ...summary(cells),
-    best: bestRun(cells.map((c) => c.status)),
-    current: streak(habit, data, today),
+    best: Math.max(0, ...days.map((day) => info.values.get(day) ?? 0)),
+    current: info.current,
+    freezes: info.freezes,
+    nextFreezeIn: info.nextFreezeIn,
+    usedThisWeek: info.usedThisWeek,
+    frozenInRange: [...info.frozen].filter((day) => inRange.has(day)),
+    earnedInRange: [...info.earned].filter((day) => inRange.has(day)),
   }
 }
 

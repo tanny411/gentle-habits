@@ -5,6 +5,7 @@
   import { daysBetween, habitStats, groupStats, weekdayStats } from '../lib/stats.js'
   import { checkinId, slotsOf, timesOf } from '../lib/logic.js'
   import HabitDetail from '../components/HabitDetail.svelte'
+  import HowItWorks from '../components/HowItWorks.svelte'
 
   // With a habit ID in the address, this page shows that one habit.
   let { param = null } = $props()
@@ -131,6 +132,11 @@
     return r === null ? '–' : `${Math.round(r * 100)}%`
   }
 
+  function freezeTip(h) {
+    return `${h.freezes} ${h.freezes === 1 ? 'freeze' : 'freezes'} saved`
+  }
+
+
   function setMode(m) {
     mode = m
     offset = 0
@@ -139,6 +145,11 @@
   const STATUS_TEXT = { done: 'done', backup: 'backup done', missed: 'not done', open: 'not done yet', off: 'rest day', none: '' }
 
   function habitTitle(c, habit, shaded) {
+    const freeze = c.frozen ? ' · covered by a freeze' : ''
+    return dayTitle(c, habit, shaded) + freeze
+  }
+
+  function dayTitle(c, habit, shaded) {
     const target = Number(habit.target) > 0 ? Number(habit.target) : null
     if (shaded && target && c.total === 1 && c.status !== 'backup') return `${shortLabel(c.day)}: ${c.count ?? 0} of ${target}${habit.unit ? ` ${habit.unit}` : ''}`
     if (shaded && c.total) return `${shortLabel(c.day)}: ${Math.round((c.done / c.total) * 100)}% done`
@@ -199,11 +210,12 @@
 {/if}
 
 <div class="legend row small muted">
-  <span {@attach tip('The habit was done.')}><i class="cell s-done"></i> done</span>
-  <span {@attach tip('The smaller backup version was done. It counts for the streak.')}><i class="cell s-backup"></i> backup</span>
-  <span {@attach tip('The habit was planned but not done.')}><i class="cell s-missed"></i> not done</span>
-  <span {@attach tip('A planned rest day, a "Not today" day or a day the habit is not scheduled. It does not count for or against you.')}><i class="cell s-off"></i> rest day</span>
-  <span {@attach tip('Group rows: a darker colour means more habits in the group were done that day.')}><i class="cell g" style:--p={20}></i><i class="cell g" style:--p={60}></i><i class="cell g" style:--p={100}></i> part of group done</span>
+  <span {@attach tip('Done')}><i class="cell s-done"></i> done</span>
+  <span {@attach tip('Backup done')}><i class="cell s-backup"></i> backup</span>
+  <span {@attach tip('Not done')}><i class="cell s-missed"></i> not done</span>
+  <span {@attach tip('Covered by a streak freeze')}><i class="cell s-frozen"></i> streak freeze</span>
+  <span {@attach tip('Rest day')}><i class="cell s-off"></i> rest day</span>
+  <span {@attach tip('Darker means more done')}><i class="cell g" style:--p={20}></i><i class="cell g" style:--p={60}></i><i class="cell g" style:--p={100}></i> part of group done</span>
 </div>
 
 <div class="scroll">
@@ -227,7 +239,7 @@
             <strong>{g.group.emoji} {g.group.name}</strong>
           </button>
           <span class="small muted">
-            <span {@attach tip(`${pct(g.rate)} of the planned habits in this group were done in this range.`)}>{pct(g.rate)} done</span>
+            <span {@attach tip(`${pct(g.rate)} done`)}>{pct(g.rate)} done</span>
           </span>
         </div>
         {#each g.cells as c (c.day)}
@@ -240,18 +252,21 @@
 
         {#each collapsed.includes(g.group.id) ? [] : g.habits as h (h.habit.id)}
           <div class="row-label habit-label">
-            <a class="name" href={`#progress/${h.habit.id}`} {@attach tip('Open this habit for more detail.')}>{h.habit.name}</a>
+            <a class="name" href={`#progress/${h.habit.id}`} {@attach tip('Open habit')}>{h.habit.name}</a>
             <span class="small muted">
-              <span {@attach tip(`Done on ${pct(h.rate)} of the days this habit was planned in this range. Rest days are not counted.`)}>{pct(h.rate)}</span> ·
-              <span {@attach tip(`Best: the longest streak in this range was ${h.best} days.`)}>best {h.best}</span> ·
-              <span {@attach tip(`Streak: ${h.current} days in a row, up to today. Rest days do not break it.`)}>🔥 {h.current}</span>
+              <span {@attach tip(`${pct(h.rate)} done`)}>{pct(h.rate)}</span> ·
+              <span {@attach tip('Best streak in this range')}>best {h.best}</span> ·
+              <span {@attach tip('Current streak')}>🔥 {h.current}</span>
+              {#if h.freezes || h.frozenInRange.length}
+                · <span {@attach tip(freezeTip(h))}>🧊 {h.freezes}</span>
+              {/if}
             </span>
           </div>
           {#each h.cells as c (c.day)}
             {#if (h.multi || h.target) && (c.total || c.status === 'missed')}
-              <i class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' }]} style:--p={shade(c.total ? c.done / c.total : 0)} {@attach tip(habitTitle(c, h.habit, true))}></i>
+              <i class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' && !c.frozen, frozen: c.frozen && c.done === 0 }]} style:--p={shade(c.total ? c.done / c.total : 0)} {@attach tip(habitTitle(c, h.habit, true))}></i>
             {:else}
-              <i class={['cell', `s-${c.status}`]} {@attach tip(habitTitle(c, h.habit, false))}></i>
+              <i class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`]} {@attach tip(habitTitle(c, h.habit, false))}></i>
             {/if}
           {/each}
         {/each}
@@ -273,12 +288,10 @@
   <p class="small muted">{hiddenCount} hidden {hiddenCount === 1 ? 'habit is' : 'habits are'} not shown.</p>
 {/if}
 
-<p class="small muted explain">
-  🔥 is the current streak of a habit. "Best" is the longest streak in this range. Percentages count only the days when a habit was planned.
-</p>
+<HowItWorks />
 
 {#snippet weekdayCell(w)}
-  <div class="wd" {@attach tip(w.active ? `${WEEKDAYS[w.weekday]}: ${w.done} of ${w.active} planned habits were done in this range.` : 'No planned habits on this day in this range.')}>
+  <div class="wd" {@attach tip(w.active ? `${WEEKDAYS[w.weekday]}: ${w.done} of ${w.active} done` : 'Nothing planned')}>
     <i class={['cell', 'g', 'big', { rest: w.rate === null }]} style:--p={shade(w.rate)}></i>
     <span class="small">{WEEKDAYS[w.weekday]}</span>
     <span class="small muted">{pct(w.rate)}</span>
@@ -430,7 +443,4 @@
     border-radius: 8px;
   }
 
-  .explain {
-    margin-top: 1.5rem;
-  }
 </style>

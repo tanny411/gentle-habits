@@ -77,8 +77,16 @@ The export file has `schemaVersion`. The current version is 5. When the format c
 - A day that is not scheduled does not change the streak. A planned rest day and "Not today" also do not change it.
 - A scheduled day with no check-in breaks the streak. Today does not break the streak until the day is over.
 - A hidden habit gets no check-ins. Therefore its streak breaks while it is hidden.
+- Streak freezes: a habit earns one freeze for every 7 days done. There is no limit to how many are saved. A missed planned day uses a freeze, if there is one and fewer than 2 were used in that week (Monday to Sunday). Then the streak continues, but the missed day does not add to it. Freezes are computed from the history each time and are not saved, so all devices agree. The rules are in `streakInfo` in `src/lib/logic.js`.
 - A counter habit is done on a day when the count reaches the target. A day below the target counts as a part, for example 6 of 8. If the target changes, past days are measured against the new target.
 - A habit with time slots is done on a day when all of that day's slots are done. A check-in for the whole day, from before the habit had slots, still counts for all of that day. A time with "Not today" does not count. Progress shows the part of the times that were done.
+
+## Day view helpers
+
+- Step timers: a step with a time in its text, for example "2 min" or "1:30", has a ⏱ button. When the timer ends, the step is checked and a bell plays. Only one timer runs at a time.
+- Celebrations: emojis and a short sound when a habit is done, and a bigger one when a whole time of day is done. The sounds are made with the Web Audio API, so there are no sound files. The Settings page turns animations and sounds on or off for this device.
+- Plan tomorrow: in the evening, the day view offers a short screen to choose what to rest from tomorrow. It adds one-day rest days.
+- Hide done: a switch on the day view that hides finished items.
 
 ## Progress page
 

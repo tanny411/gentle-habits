@@ -42,7 +42,7 @@
           </p>
         </div>
         <div class="right">
-          <span class="streak" {@attach tip(`Streak: ${days} days in a row, up to today. Rest days do not break it.`)}>🔥 {days}</span>
+          <span class="streak" {@attach tip(`Streak: ${days} ${days === 1 ? 'day' : 'days'}`)}>🔥 {days}</span>
           <button class="quiet close" onclick={() => dialog.close()} aria-label="Close">✕</button>
         </div>
       </header>

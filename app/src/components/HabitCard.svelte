@@ -21,7 +21,7 @@
   const checkin = $derived(d.checkinByKey.get(checkinId(habit.id, day, routine?.id, timeSlot?.time)))
   const progress = $derived(timeSlot ? dayProgress(habit, day, d) : null)
   const finished = $derived(status === 'done' || status === 'backup')
-  const streakTip = $derived(`Streak: ${days} days in a row up to this day. Rest days, unscheduled days and "Not today" do not break it.`)
+  const streakTip = $derived(`Streak: ${days} ${days === 1 ? 'day' : 'days'}`)
 
   // A counter habit counts towards a target, for example 8 glasses. The count can go past the target.
   const target = $derived(targetOf(habit))
@@ -57,13 +57,13 @@
         <p class="small muted cat">
           {category?.emoji} {category?.name ?? ''}{#if timeLabel}<span class="time"> · {timeLabel}</span>{/if}
         </p>
-        <button class="quiet title" onclick={() => openCard(habit.id, day)} {@attach tip('Open the full card: images, notes, links and all routines.')}>
+        <button class="quiet title" onclick={() => openCard(habit.id, day)} {@attach tip('Open card')}>
           <h3>{habit.name}{#if routine}<span class="slot"> · {routine.name}</span>{/if}</h3>
         </button>
       </div>
       <div class="badges">
         {#if progress && progress.total > 1}
-          <span class="times" {@attach tip(`${progress.done} of ${progress.total} times of this habit are done on this day.`)}>{progress.done}/{progress.total}</span>
+          <span class="times" {@attach tip(`${progress.done} of ${progress.total} times done`)}>{progress.done}/{progress.total}</span>
         {/if}
         <span class="streak" {@attach tip(streakTip)}>🔥 {days}</span>
       </div>
@@ -93,12 +93,12 @@
       {:else}
         {#if !target}<button class="primary" onclick={() => mark('done')}>Done</button>{/if}
         {#each habit.backups ?? [] as b (b)}
-          <button onclick={() => mark('backup', b)} {@attach tip('A smaller version of the habit. It counts for the streak.')}>
+          <button onclick={() => mark('backup', b)} {@attach tip('Counts for the streak')}>
             Did backup: {b}
           </button>
         {/each}
         <span class="spacer"></span>
-        <button class="quiet small" onclick={() => mark('skip')} {@attach tip('Skip this habit on this day. It does not break the streak.')}>Not today</button>
+        <button class="quiet small" onclick={() => mark('skip')} {@attach tip('Skip today. The streak is kept.')}>Not today</button>
       {/if}
     </div>
 </article>

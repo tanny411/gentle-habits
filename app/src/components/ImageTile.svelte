@@ -18,7 +18,7 @@
 {#if url}
   <img src={url} alt="" class={{ large }} onerror={() => (url = null)} />
 {:else}
-  <div class="blank" {@attach tip('This image is not on this device.')}></div>
+  <div class="blank" {@attach tip('Image not on this device')}></div>
 {/if}
 
 <style>

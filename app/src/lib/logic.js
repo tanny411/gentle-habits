@@ -138,16 +138,79 @@ export function dayStatus(habit, day, data) {
   return dayProgress(habit, day, data).status
 }
 
-// Count the done days back from today. Today does not break the streak while it is still open.
-export function streak(habit, data, day) {
-  let count = 0
+// Streak freezes: every DAYS_PER_FREEZE done days in a streak earn one freeze. There is no limit to how many are saved.
+// A missed planned day uses a freeze, if there is one and fewer than FREEZES_PER_WEEK were used in that week.
+// Then the streak continues, but the missed day does not add to it. Weeks start on Monday.
+export const DAYS_PER_FREEZE = 7
+export const FREEZES_PER_WEEK = 2
+
+function mondayOf(day) {
+  return addDays(day, -((weekday(day) + 6) % 7))
+}
+
+// The streak is computed from the history, day by day, from the day the habit was made.
+// Nothing about freezes is saved. Therefore every device gets the same result from the same data.
+// The result is kept for each data object, because many parts of the page ask for the same habit and day.
+const streakCache = new WeakMap()
+
+export function streakInfo(habit, data, day) {
+  let cache = streakCache.get(data)
+  if (!cache) streakCache.set(data, (cache = new Map()))
+  const key = `${habit.id}|${day}`
+  if (cache.has(key)) return cache.get(key)
+
+  let current = 0
+  let best = 0
+  let freezes = 0
+  let sinceEarn = 0
+  const frozen = new Set()
+  const earned = new Set()
+  const usedInWeek = new Map()
+  const values = new Map()
   const start = habit.createdOn ?? day
-  for (let d = day, i = 0; d >= start && i < 1000; d = addDays(d, -1), i++) {
+  for (let d = start, i = 0; d <= day && i < 3700; d = addDays(d, 1), i++) {
     const s = dayStatus(habit, d, data)
-    if (s === 'done' || s === 'backup') count++
-    else if (s === 'open' && d !== day) break
+    if (s === 'done' || s === 'backup') {
+      current++
+      sinceEarn++
+      if (sinceEarn >= DAYS_PER_FREEZE) {
+        sinceEarn = 0
+        freezes++
+        earned.add(d)
+      }
+    } else if (s === 'open' && d !== day) {
+      // A missed day. The last day is not missed while it is still open.
+      const week = mondayOf(d)
+      const used = usedInWeek.get(week) ?? 0
+      if (freezes > 0 && used < FREEZES_PER_WEEK) {
+        freezes--
+        usedInWeek.set(week, used + 1)
+        frozen.add(d)
+      } else {
+        current = 0
+        sinceEarn = 0
+      }
+    }
+    best = Math.max(best, current)
+    values.set(d, current)
   }
-  return count
+  const info = {
+    current,
+    best,
+    freezes,
+    nextFreezeIn: DAYS_PER_FREEZE - sinceEarn,
+    usedThisWeek: usedInWeek.get(mondayOf(day)) ?? 0,
+    frozen,
+    earned,
+    values,
+  }
+  cache.set(key, info)
+  return info
+}
+
+// Today does not break the streak while it is still open.
+export function streak(habit, data, day) {
+  return streakInfo(habit, data, day).current
 }
 
 // The current group is the last group that has started today.
@@ -250,4 +313,18 @@ export function timesLabel(record, data) {
     .map((id) => data.groups.find((g) => g.id === id))
     .map((g) => `${g.emoji} ${g.name}`)
     .join(', ')
+}
+
+// The time in a step text, in seconds. For example '2 min', '30 sec each leg', '1:30' or '1.5 minutes'.
+// Returns null when the text has no time, for example '3 × 10'.
+export function parseDuration(text) {
+  if (!text) return null
+  const clock = text.match(/\b(\d{1,2}):([0-5]\d)\b/)
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2])
+  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/i)
+  if (!m) return null
+  const n = Number(m[1].replace(',', '.'))
+  const unit = m[2].toLowerCase()
+  const seconds = unit.startsWith('h') ? n * 3600 : unit.startsWith('m') ? n * 60 : n
+  return seconds > 0 ? Math.round(seconds) : null
 }

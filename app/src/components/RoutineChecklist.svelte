@@ -2,6 +2,9 @@
   import { store, stepsDone, toggleStep } from '../lib/store.svelte.js'
   import Images from './Images.svelte'
   import Resources from './Resources.svelte'
+  import { parseDuration } from '../lib/logic.js'
+  import { timer, startTimer, stopTimer, isRunning, remaining, formatTime } from '../lib/timer.svelte.js'
+  import { tip } from '../lib/tooltip.svelte.js'
 
   // The steps of a routine for one day. The checks do not change the habit status or the streak.
   // checkable false shows the steps as a plain list. notPlanned adds a note that the routine is not planned on this day.
@@ -19,6 +22,12 @@
   const steps = $derived(routine.steps ?? [])
   const count = $derived(steps.filter((s) => done.has(s.id)).length)
   const resourcesOf = (id) => store.data.resources.filter((r) => r.ownerId === id)
+  // A step with a time in its text, for example '2 min', gets a timer button.
+  const durationOf = (step) => parseDuration(step.detail) ?? parseDuration(step.name)
+  const left = $derived.by(() => {
+    timer.now
+    return remaining()
+  })
 </script>
 
 <div class="routine">
@@ -40,10 +49,19 @@
     {#each steps as step (step.id)}
       <li>
         {#if checkable}
-          <label class={['step', { checked: done.has(step.id), readonly }]}>
-            <input type="checkbox" checked={done.has(step.id)} disabled={readonly} onchange={() => toggleStep(routine.id, step.id, day)} />
-            <span class="text">{step.name}{#if step.detail}<span class="muted"> · {step.detail}</span>{/if}</span>
-          </label>
+          <div class="line">
+            <label class={['step', { checked: done.has(step.id), readonly }]}>
+              <input type="checkbox" checked={done.has(step.id)} disabled={readonly} onchange={() => toggleStep(routine.id, step.id, day)} />
+              <span class="text">{step.name}{#if step.detail}<span class="muted"> · {step.detail}</span>{/if}</span>
+            </label>
+            {#if !readonly && durationOf(step)}
+              {#if isRunning(routine.id, step.id, day)}
+                <button class="quiet small timer running" onclick={stopTimer} {@attach tip('Stop timer')}>⏱ {formatTime(left)}</button>
+              {:else if !done.has(step.id)}
+                <button class="quiet small timer" onclick={() => startTimer(routine, step, day, durationOf(step))} {@attach tip(`Start ${formatTime(durationOf(step) * 1000)} timer`)}>⏱</button>
+              {/if}
+            {/if}
+          </div>
         {:else}
           <p class="step plain"><span aria-hidden="true">•</span> <span>{step.name}{#if step.detail}<span class="muted"> · {step.detail}</span>{/if}</span></p>
         {/if}
@@ -107,6 +125,26 @@
     padding: 0.15rem 0;
     font-size: 0.95rem;
     margin: 0;
+  }
+
+  .line {
+    display: flex;
+    align-items: start;
+    gap: 0.25rem;
+  }
+
+  .line .step {
+    flex: 1;
+  }
+
+  .timer {
+    padding: 0.1rem 0.45rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timer.running {
+    color: var(--accent);
+    font-weight: 600;
   }
 
   .step.readonly,
