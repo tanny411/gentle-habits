@@ -1,0 +1,12 @@
+{
+  "name": "Gentle Habits",
+  "short_name": "Habits",
+  "description": "A calm habit tracker that works offline.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#8fae9a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

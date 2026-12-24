@@ -1,0 +1,5 @@
+# Installed packages, the npm cache and the built app. npm install and npm run build make them again.
+app/node_modules/
+app/.npm-cache/
+app/dist/
+.DS_Store

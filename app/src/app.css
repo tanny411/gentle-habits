@@ -1,0 +1,216 @@
+:root {
+  --bg: #f6f3ee;
+  --surface: #fffdf9;
+  --surface-2: #f0ebe3;
+  --text: #3a413d;
+  --muted: #7b847e;
+  --line: #e4ddd2;
+  --accent: #5f8a70;
+  --accent-soft: #dfeade;
+  --on-accent: #ffffff;
+
+  --sage: #8fae9a;
+  --lavender: #b3a8d4;
+  --sky: #9bc1d3;
+  --rose: #ddb2a4;
+  --sand: #d9c296;
+
+  --radius: 16px;
+  --shadow: 0 1px 2px rgb(60 50 40 / 6%), 0 4px 16px rgb(60 50 40 / 5%);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d2220;
+    --surface: #262d2a;
+    --surface-2: #2e3632;
+    --text: #e3e6e1;
+    --muted: #9aa39d;
+    --line: #38423d;
+    --accent: #9cc3a9;
+    --accent-soft: #2f4036;
+    --on-accent: #1d2220;
+
+    --sage: #7f9e8a;
+    --lavender: #9a90bd;
+    --sky: #84a9ba;
+    --rose: #b99183;
+    --sand: #b5a07a;
+
+    --shadow: none;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+h1, h2, h3 {
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+button.quiet:hover {
+  color: var(--text);
+}
+
+/* Buttons that delete something turn red on hover. */
+button.danger:hover {
+  color: #b0574a;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.7rem;
+}
+
+textarea {
+  width: 100%;
+  min-height: 4rem;
+  resize: vertical;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  padding: 1rem 1.25rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.chip {
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+.chip.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+label.field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+label.field > input,
+label.field > select {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+/* Day squares. Progress and the habit page use them. */
+.cell {
+  display: inline-block;
+  width: var(--cell, 14px);
+  height: var(--cell, 14px);
+  border-radius: 4px;
+}
+
+.s-done {
+  background: var(--accent);
+}
+
+.s-backup {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface));
+}
+
+.s-missed {
+  box-shadow: inset 0 0 0 1.5px var(--rose);
+}
+
+.s-open {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+.s-off,
+.g.rest {
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0 3px, transparent 3px 6px);
+}
+
+.g {
+  background: color-mix(in srgb, var(--accent) calc(var(--p) * 1%), var(--surface-2));
+}
+
+.g.zero {
+  box-shadow: inset 0 0 0 1.5px var(--rose);
+}
