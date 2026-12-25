@@ -290,7 +290,7 @@
 
 <section class="weekdays">
   <h2 class="h">By day of the week</h2>
-  <div class="row">
+  <div class="week">
     {#each [1, 2, 3, 4, 5, 6, 0] as n (n)}
       {@render weekdayCell(byWeekday[n])}
     {/each}
@@ -363,10 +363,11 @@
     padding-bottom: 0.5rem;
   }
 
+  /* The squares fill the width when there are few days, and stay small when there are many. */
   .grid {
-    --cell: 15px;
+    --cell: clamp(12px, calc((min(100vw, 900px) - 32px - var(--label, 12rem)) / var(--n) - 3px), 28px);
     display: grid;
-    grid-template-columns: 12rem repeat(var(--n), var(--cell));
+    grid-template-columns: var(--label, 12rem) repeat(var(--n), var(--cell));
     gap: 4px 3px;
     align-items: center;
     width: max-content;
@@ -445,10 +446,15 @@
     margin-bottom: 0.5rem;
   }
 
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 3.6rem));
+    gap: 0.25rem;
+  }
+
   .wd {
     display: grid;
     justify-items: center;
-    width: 3.2rem;
   }
 
   .big {
@@ -456,4 +462,11 @@
     border-radius: 8px;
   }
 
+
+  /* On a phone the row names are narrower, so that more days fit on the screen. */
+  @media (max-width: 640px) {
+    .grid {
+      --label: 8.5rem;
+    }
+  }
 </style>

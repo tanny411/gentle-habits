@@ -460,4 +460,15 @@
     padding: 0 0.3rem;
     text-decoration: underline;
   }
+
+  /* On a phone the date is smaller, so that the arrows, the date and the calendar button fit on one line. */
+  @media (max-width: 640px) {
+    .date h1 {
+      font-size: 1.2rem;
+    }
+
+    .arrow {
+      padding: 0 0.4rem;
+    }
+  }
 </style>

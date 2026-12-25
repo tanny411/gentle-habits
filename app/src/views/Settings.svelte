@@ -59,11 +59,11 @@
   <h2 class="h">Day view</h2>
   <label class="row switch">
     <input type="checkbox" checked={settings.showPictures} onchange={(e) => setSetting('showPictures', e.target.checked)} />
-    <span>Show pictures: one picture on each habit and routine. Choose it with the ☆ on a picture.</span>
+    <span>Show pictures<small class="hint">One picture on each card. Choose it with the ☆ on a picture.</small></span>
   </label>
   <label class="row switch">
     <input type="checkbox" checked={settings.oneAtATime} onchange={(e) => setSetting('oneAtATime', e.target.checked)} />
-    <span>One at a time: show only the next unfinished habit on each tab</span>
+    <span>One at a time<small class="hint">Show only the next unfinished habit on each tab.</small></span>
   </label>
   <label class="row switch">
     <input type="checkbox" checked={settings.anytimeEverywhere} onchange={(e) => setSetting('anytimeEverywhere', e.target.checked)} />
@@ -131,6 +131,22 @@
 
   .ok {
     color: var(--accent);
+  }
+
+  .switch {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .switch input {
+    flex: none;
+    margin-top: 0.2rem;
+  }
+
+  .hint {
+    display: block;
+    color: var(--muted);
+    font-size: 0.85rem;
   }
 
   .switch input {

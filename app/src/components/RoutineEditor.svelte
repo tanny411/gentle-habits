@@ -171,8 +171,29 @@
     width: 12rem;
   }
 
+  /* A step is one row: the name, a short detail, and the buttons. The extras open on a row of their own. */
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem auto auto;
+    gap: 0.4rem;
+    align-items: center;
+  }
+
+  .step .grow,
+  .step .detail {
+    min-width: 0;
+    width: 100%;
+  }
+
   .step-extras {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 640px) {
+    .step {
+      grid-template-columns: minmax(0, 1fr) 6.5rem auto auto;
+      gap: 0.25rem;
+    }
   }
 
   .has {

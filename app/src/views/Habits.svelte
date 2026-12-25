@@ -20,6 +20,11 @@
     if (param) openHabitId = param
   })
   let openCategoryId = $state(null)
+  // The category whose colour menu is open. A click outside the menu or the Esc key closes it.
+  let openColorId = $state(null)
+  function closeColorMenu(e) {
+    if (openColorId && (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest?.('.color-wrap'))) openColorId = null
+  }
 
   let adding = $state(false)
   let pictureMessage = $state('')
@@ -83,6 +88,8 @@
   }
 </script>
 
+<svelte:window onclick={closeColorMenu} onkeydown={closeColorMenu} />
+
 <header class="head">
   <h1>Habits</h1>
   <p class="muted">Change anything here. Your history stays safe.</p>
@@ -115,8 +122,8 @@
   <div class="card stack">
     <h3 class="any">🕒 Any time</h3>
     <p class="small muted">
-      Habits with no time of day show on every time-of-day tab. Habits whose routines have their own times show each
-      routine at its time.
+      Habits with no time of day have their own Any time tab on the day view. Habits whose routines have their own
+      times show each routine at its time.
     </p>
     {@render habitList(anyTime)}
     <div><button class="small" onclick={() => addHabit(null)}>+ Add habit</button></div>
@@ -156,25 +163,39 @@
   <p class="muted small">Each category can have its own notes, such as books, classes or places to go.</p>
   {#each d.categories as c (c.id)}
     <div class="card cat" style:--tone={`var(--${c.color})`}>
-      <div class="row">
+      <div class="row cat-row">
         <input class="emoji" value={c.emoji} aria-label="Icon" onchange={(e) => patch('categories', c, { emoji: e.target.value })} />
         <input class="title" value={c.name} aria-label="Name" onchange={(e) => patch('categories', c, { name: e.target.value })} />
-        <div class="row swatches" role="radiogroup" aria-label="Colour">
-          {#each COLORS as col (col)}
-            <button
-              class={['swatch', { on: c.color === col }]}
-              style:background={`var(--${col})`}
-              role="radio"
-              aria-checked={c.color === col}
-              aria-label={col}
-              onclick={() => patch('categories', c, { color: col })}
-            ></button>
-          {/each}
+        <div class="color-wrap">
+          <button
+            class="color-btn"
+            onclick={() => (openColorId = openColorId === c.id ? null : c.id)}
+            aria-haspopup="true"
+            aria-expanded={openColorId === c.id}
+            aria-label="Colour: {c.color}"
+          ><span class="dot" style:background={`var(--${c.color})`}></span><span class="caret" aria-hidden="true">▾</span></button>
+          {#if openColorId === c.id}
+            <div class="color-menu" role="radiogroup" aria-label="Colour">
+              {#each COLORS as col (col)}
+                <button
+                  class={['swatch', { on: c.color === col }]}
+                  style:background={`var(--${col})`}
+                  role="radio"
+                  aria-checked={c.color === col}
+                  aria-label={col}
+                  onclick={() => (patch('categories', c, { color: col }), (openColorId = null))}
+                ></button>
+              {/each}
+            </div>
+          {/if}
         </div>
-        <button class="quiet small" onclick={() => (openCategoryId = openCategoryId === c.id ? null : c.id)}>
-          Notes ({d.resources.filter((r) => r.ownerId === c.id).length})
-        </button>
-        <button class="quiet small" onclick={() => deleteCategory(c)} aria-label="Delete {c.name}">✕</button>
+        <div class="cat-actions">
+          <button class="quiet small" onclick={() => (openCategoryId = openCategoryId === c.id ? null : c.id)}>
+            {const n = $derived(d.resources.filter((r) => r.ownerId === c.id).length)}
+            Notes{n ? ` (${n})` : ''}
+          </button>
+          <button class="quiet small danger" onclick={() => deleteCategory(c)}>Delete</button>
+        </div>
       </div>
       {#if openCategoryId === c.id}
         <Resources resources={d.resources.filter((r) => r.ownerId === c.id)} ownerId={c.id} />
@@ -260,15 +281,91 @@
     border-left: 6px solid var(--tone);
   }
 
-  .swatches {
-    gap: 0.3rem;
-  }
 
   .swatch {
     width: 1.4rem;
     height: 1.4rem;
     padding: 0;
     border: 2px solid transparent;
+  }
+
+  /* Notes and Delete stay together at the right end of the row, also when the row wraps. */
+  .cat-actions {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+
+  /* Icon, name, colour, Notes and Delete fit in one row. The name takes the space that is left. */
+  .cat-row {
+    flex-wrap: nowrap;
+  }
+
+  /* A text field keeps a default width. flex-basis 0 lets it shrink to the space that is left. */
+  .cat-row .title {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+  }
+
+  .color-wrap {
+    position: relative;
+    flex: none;
+  }
+
+  .color-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.3rem 0.45rem;
+  }
+
+  .color-btn .dot {
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+  }
+
+  .color-btn .caret {
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .color-menu {
+    position: absolute;
+    top: calc(100% + 0.3rem);
+    right: 0;
+    z-index: 5;
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  }
+
+  .color-menu .swatch {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .cat-actions {
+    flex: none;
+  }
+
+  @media (max-width: 640px) {
+    .cat-row {
+      gap: 0.3rem;
+    }
+
+    .cat-row .emoji {
+      width: 2.5rem;
+    }
+
+    .cat-actions :global(button) {
+      padding: 0.3rem 0.4rem;
+    }
   }
 
   .swatch.on {

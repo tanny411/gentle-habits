@@ -3,10 +3,8 @@
   import { fileSync, allowAccess } from './lib/filesync.svelte.js'
   import { imageDir, allowImageDir } from './lib/imagestore.svelte.js'
   import Today from './views/Today.svelte'
-  import Plan from './views/Plan.svelte'
-  import Habits from './views/Habits.svelte'
-  import Routines from './views/Routines.svelte'
   import Data from './views/Data.svelte'
+  import Setup from './views/Setup.svelte'
   import Progress from './views/Progress.svelte'
   import Tooltip from './components/Tooltip.svelte'
   import HabitSheet from './components/HabitSheet.svelte'
@@ -19,16 +17,18 @@
   const tabs = [
     { key: 'today', label: 'Today', view: Today },
     { key: 'progress', label: 'Progress', view: Progress },
-    { key: 'plan', label: 'Rest days', view: Plan },
-    { key: 'habits', label: 'Habits', view: Habits },
-    { key: 'routines', label: 'Routines', view: Routines },
+    { key: 'habits', label: 'Habits', view: Setup },
     { key: 'data', label: 'Your data', view: Data },
     { key: 'settings', label: 'Settings', view: Settings },
   ]
 
+  // Routines and Rest days are pages inside the Habits tab. Their own addresses open those pages.
+  const moved = { routines: 'routines', plan: 'rest' }
+
   // The address is '#tab' or '#tab/param', for example '#progress/hab-read'.
   function fromHash() {
     const [key, param = null] = location.hash.slice(1).split('/')
+    if (moved[key]) return { key: 'habits', param: moved[key] }
     return tabs.some((t) => t.key === key) ? { key, param } : { key: 'today', param: null }
   }
 
@@ -56,7 +56,7 @@
   {#if fileSync.status === 'demo'}
     <div class="banner row">
       <span>Demo mode with made-up data. Your real data is not touched.</span>
-      <a href="/">Leave demo</a>
+      <a href="./">Leave demo</a>
     </div>
   {:else if fileSync.status === 'needs-permission'}
     <div class="banner row">
@@ -141,5 +141,25 @@
   .tabs a.active {
     background: var(--accent-soft);
     color: var(--text);
+  }
+
+  /* On a phone the tabs stay in one row, and the row scrolls sideways. */
+  @media (max-width: 640px) {
+    nav {
+      margin-bottom: 1rem;
+    }
+
+    .tabs {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      width: 100%;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tabs a {
+      white-space: nowrap;
+      flex: none;
+    }
   }
 </style>

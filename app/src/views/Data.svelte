@@ -35,7 +35,9 @@
 <section class="stack">
   <div class="card stack">
     <h2 class="h">Data file</h2>
-    {#if fileSync.status === 'unsupported'}
+    {#if fileSync.status === 'demo'}
+      <p class="small">Demo mode does not use a data file. The demo data stays in this browser.</p>
+    {:else if fileSync.status === 'unsupported'}
       <p class="small">This browser cannot save to a file. Open the app in Chrome or Edge. Until then, use Export below.</p>
     {:else if fileSync.status === 'connected'}
       <p class="small ok">✓ Every change is saved to <strong>{fileSync.name}</strong>.</p>
@@ -54,7 +56,7 @@
         <p class="small err">{fileSync.error} The app does not write to the file until this is fixed.</p>
       {/if}
       <p class="small">
-        Choose a file on your laptop, for example in Documents. The app saves every change to it.
+        Choose a file on this device, for example in Documents. The app saves every change to it.
         If the browser data is ever cleared, choose the same file again and everything comes back.
       </p>
       <div class="row">

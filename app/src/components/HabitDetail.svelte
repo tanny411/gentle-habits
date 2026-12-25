@@ -381,4 +381,10 @@
     outline: 2px solid var(--text);
     outline-offset: 1px;
   }
+
+  @media (max-width: 640px) {
+    .cal {
+      --cell: 34px;
+    }
+  }
 </style>

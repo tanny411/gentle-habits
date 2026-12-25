@@ -9,7 +9,7 @@ startStore().then(() => Promise.all([initFileSync(), initImageDir()]))
 
 // The service worker caches files. In development this would show old code, so it runs only in the built app.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js')
+  navigator.serviceWorker.register('./sw.js')
 }
 
 export default mount(App, { target: document.getElementById('app') })
