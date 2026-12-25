@@ -4,7 +4,8 @@
   // A list that you can put in order by dragging the ⠿ handle. It works with a mouse and with touch.
   // On the handle, the up and down arrow keys also move an item.
   // onreorder receives the item IDs in the new order. The list does not save the order itself.
-  let { items, key, item, onreorder, disabled = false } = $props()
+  // inline puts the handle at the start of each row, for lists inside a card. gap is the space between items.
+  let { items, key, item, onreorder, disabled = false, inline = false, gap = '0.75rem' } = $props()
 
   let dragging = $state(null)
   // The order during a drag, and until the saved order comes back from the database.
@@ -75,7 +76,7 @@
   }
 </script>
 
-<div class="list">
+<div class={['list', { inline }]} style:gap>
   {#each shown as it (key(it))}
     {const id = $derived(key(it))}
     <div class={['entry', { dragging: dragging === id }]} bind:this={els[id]} animate:flip={{ duration: 150 }}>
@@ -98,7 +99,17 @@
 <style>
   .list {
     display: grid;
-    gap: 0.75rem;
+  }
+
+  .inline .entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .inline .content {
+    flex: 1;
+    min-width: 0;
   }
 
   .entry {
@@ -131,6 +142,13 @@
     opacity: 0.5;
   }
 
+  .inline .handle {
+    position: static;
+    flex: none;
+    width: 1.2rem;
+    padding-top: 0.55rem;
+  }
+
   .entry:hover .handle,
   .handle:focus-visible {
     opacity: 1;
@@ -141,8 +159,8 @@
   }
 
   /* On narrow screens there is no space to the left, so the handle goes inside the card. */
-  @media (max-width: 820px) {
-    .handle {
+  @media (max-width: 980px) {
+    .list:not(.inline) .handle {
       left: auto;
       right: 0.4rem;
       top: auto;

@@ -1,12 +1,13 @@
 <script>
   import { store } from '../lib/store.svelte.js'
-  import { addDays, parseDay, toDayStr, shortLabel, weekday, WEEKDAYS } from '../lib/dates.js'
+  import { addDays, parseDay, toDayStr, shortLabel, weekday, WEEKDAYS, daysList } from '../lib/dates.js'
   import { checkinId, timesLabel, FREEZES_PER_WEEK } from '../lib/logic.js'
-  import { daysBetween, habitStats, rollingRate, habitWeekdays } from '../lib/stats.js'
+  import { daysBetween, habitStats, rollingRate, habitWeekdays, shade } from '../lib/stats.js'
   import { tip } from '../lib/tooltip.svelte.js'
   import TrendChart from './TrendChart.svelte'
   import HabitInfo from './HabitInfo.svelte'
   import HowItWorks from './HowItWorks.svelte'
+  import { openDayDetail } from '../lib/daydetail.svelte.js'
 
   let { habit } = $props()
 
@@ -88,7 +89,7 @@
   <p class="small muted">{times} · {category?.emoji ?? ''} {category?.name ?? 'No category'}</p>
   <h1>{habit.name}</h1>
   <p class="small muted">
-    {habit.days?.length === 7 ? 'Every day' : (habit.days ?? []).map((n) => WEEKDAYS[n]).join(', ') || 'No days planned'}
+    {habit.days?.length === 7 ? 'Every day' : daysList(habit.days ?? [], ', ') || 'No days planned'}
     {#if habit.backups?.length}· Backup: {habit.backups.join(', ')}{/if}
     · <a href={`#habits/${habit.id}`}>Edit habit</a>
   </p>
@@ -182,13 +183,23 @@
             {#each { length: m.lead } as _, i (i)}<span></span>{/each}
             {#each m.days as c (c.day)}
               {#if (stats.multi || stats.target) && (c.total || c.status === 'missed')}
-                <i
+                <button
+                  type="button"
                   class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' && !c.frozen, frozen: c.frozen && c.done === 0, today: c.day === today }]}
-                  style:--p={c.done ? 20 + (80 * c.done) / c.total : 0}
+                  style:--p={shade(c.total ? c.done / c.total : 0)}
+                  onclick={() => openDayDetail(c.day, [habit.id])}
+                  aria-label={cellTip(c)}
                   {@attach tip(cellTip(c))}
-                ></i>
+                ></button>
               {:else}
-                <i class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`, { today: c.day === today }]} {@attach tip(cellTip(c))}></i>
+                <button
+                  type="button"
+                  class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`, { today: c.day === today }]}
+                  disabled={c.status === 'none'}
+                  onclick={() => openDayDetail(c.day, [habit.id])}
+                  aria-label={cellTip(c)}
+                  {@attach tip(cellTip(c))}
+                ></button>
               {/if}
             {/each}
           </div>

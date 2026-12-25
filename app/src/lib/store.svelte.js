@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie'
 import { db, TABLES, DEMO } from './db.js'
 import { seedDemo, seedDemoRoutines, seedDemoExtras, seedDemoStepExtras, seedDemoTimes, seedDemoCounter } from './demo.js'
 import { today, minutesNow } from './dates.js'
-import { stepLogId, reorderChanges, computeSlots } from './logic.js'
+import { stepLogId, reorderChanges, computeSlots, orderableItems } from './logic.js'
 import { seedIfEmpty } from './seed.js'
 import { scheduleSave } from './filesync.svelte.js'
 import { flushImages } from './imagestore.svelte.js'
@@ -66,8 +66,15 @@ export async function save(table, record) {
   return copy
 }
 
+// Applies changes to the newest stored copy of the record, not to the copy on the screen.
+// Two quick edits would otherwise both start from the same old copy, and the second would undo the first.
+// changes can be a function of the stored record, for edits to a list such as steps or days.
 export async function patch(table, record, changes) {
-  return save(table, { ...record, ...changes })
+  return db.transaction('rw', db[table], async () => {
+    const current = (await db[table].get(record.id)) ?? record
+    const next = typeof changes === 'function' ? changes(current) : changes
+    return save(table, { ...current, ...next })
+  })
 }
 
 // Records are marked as deleted and are not removed.
@@ -96,4 +103,26 @@ export async function reorder(visibleIds) {
   await db.transaction('rw', db.habits, db.routines, async () => {
     for (const c of changes) await db[c.table].put({ ...JSON.parse(JSON.stringify(c.record)), updatedAt: now })
   })
+}
+
+// Saves the order of a list, for example the habits in one time of day. The first ID gets order 1.
+// The day view then shows these habits or routines in the same order. A later drag on the day view changes it again.
+export async function setOrder(table, ids) {
+  const dayIds = ids.flatMap((id) => dayItemsOf(table, id))
+  const now = Date.now()
+  await db.transaction('rw', db[table], async () => {
+    for (const [i, id] of ids.entries()) {
+      const r = await db[table].get(id)
+      if (r && r.order !== i + 1) await db[table].put({ ...r, order: i + 1, updatedAt: now })
+    }
+  })
+  await reorder(dayIds)
+}
+
+// The day view items of a habit or a routine, in their current day order.
+// A habit can have several items: one for each time slot, also the slots of its routines.
+function dayItemsOf(table, id) {
+  return orderableItems(data)
+    .filter((x) => (table === 'habits' ? x.record.id === id || x.record.habitId === id : x.table === 'routines' && x.record.id === id))
+    .map((x) => x.id)
 }

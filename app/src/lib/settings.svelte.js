@@ -10,8 +10,16 @@ function prefersLessMotion() {
   }
 }
 
+function oldOneAtATime() {
+  try {
+    return JSON.parse(localStorage.getItem('oneAtATime')) ?? true
+  } catch {
+    return true
+  }
+}
+
 function load() {
-  const defaults = { animations: !prefersLessMotion(), sounds: true }
+  const defaults = { animations: !prefersLessMotion(), sounds: true, anytimeEverywhere: false, oneAtATime: oldOneAtATime(), showPictures: false }
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) }
   } catch {

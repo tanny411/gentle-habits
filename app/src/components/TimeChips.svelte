@@ -24,6 +24,9 @@
       {g.emoji} {g.name}
     </button>
   {/each}
+  {#if !d.groups.length}
+    <span class="small muted">There are no times of day yet. Add them under "Times of day" on the <a href="#habits">Habits</a> page.</span>
+  {/if}
 </div>
 
 <style>

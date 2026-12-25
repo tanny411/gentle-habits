@@ -13,6 +13,7 @@
   import Celebration from './components/Celebration.svelte'
   import TimerPill from './components/TimerPill.svelte'
   import PlanTomorrow from './components/PlanTomorrow.svelte'
+  import DayDetail from './components/DayDetail.svelte'
   import Settings from './views/Settings.svelte'
 
   const tabs = [
@@ -38,7 +39,7 @@
 
 <svelte:window onhashchange={() => (route = fromHash())} />
 <Tooltip />
-{#if store.data.ready}<HabitSheet /><PlanTomorrow />{/if}
+{#if store.data.ready}<HabitSheet /><PlanTomorrow /><DayDetail />{/if}
 <Celebration />
 <TimerPill />
 
@@ -92,7 +93,7 @@
 
 <style>
   .shell {
-    max-width: 760px;
+    max-width: 900px;
     margin: 0 auto;
     padding: 1rem 16px 4rem;
   }

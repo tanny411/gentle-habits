@@ -1,7 +1,8 @@
 <script>
-  import { store, save } from '../lib/store.svelte.js'
+  import { store, save, setOrder } from '../lib/store.svelte.js'
   import { newId } from '../lib/db.js'
   import RoutineEditor from '../components/RoutineEditor.svelte'
+  import SortableList from '../components/SortableList.svelte'
 
   const d = $derived(store.data)
 
@@ -26,11 +27,13 @@
 </header>
 
 <section class="stack">
-  {#each d.routines as r (r.id)}
-    <div class="card"><RoutineEditor routine={r} /></div>
+  {#if d.routines.length}
+    <SortableList items={d.routines} key={(r) => r.id} onreorder={(ids) => setOrder('routines', ids)}>
+      {#snippet item(r)}<div class="card"><RoutineEditor routine={r} /></div>{/snippet}
+    </SortableList>
   {:else}
     <p class="muted">No routines yet.</p>
-  {/each}
+  {/if}
   <div><button onclick={addRoutine}>+ Add routine</button></div>
 </section>
 

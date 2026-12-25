@@ -7,6 +7,7 @@
   import RoutineChecklist from '../components/RoutineChecklist.svelte'
   import SortableList from '../components/SortableList.svelte'
   import { celebrate } from '../lib/celebrate.svelte.js'
+  import { settings } from '../lib/settings.svelte.js'
   import { plan, openPlan, dismissPlan } from '../lib/plan.svelte.js'
 
   // The address can name a day, for example '#today/2026-12-20'. Without a day, the page shows today.
@@ -31,8 +32,6 @@
     } catch {}
   }
 
-  let oneAtATime = $state(readSetting('oneAtATime', true))
-  $effect(() => writeSetting('oneAtATime', oneAtATime))
 
   // Hide done items, so that only what is left shows.
   let hideDone = $state(readSetting('hideDone', false))
@@ -66,7 +65,15 @@
       if (slotsOf(h, d).length) {
         for (const sl of slotsOn(h, day, d)) {
           const record = sl.routine ?? h
-          out.push({ id: slotId(sl, h), habit: h, slot: sl, time: sl.time, status: slotStatus(h, day, d, sl), key: sortKey(record, sl.time, d.groups, true) })
+          out.push({
+            id: slotId(sl, h),
+            habit: h,
+            slot: sl,
+            time: sl.time,
+            status: slotStatus(h, day, d, sl),
+            optional: !!sl.routine?.optional,
+            key: sortKey(record, sl.time, d.groups, true),
+          })
         }
       } else {
         const time = timesOf(h, d)[0] ?? null
@@ -76,20 +83,26 @@
     return out.sort((x, y) => x.key - y.key)
   })
 
+  // active is everything to show. The counts and "is done" leave out optional routines.
   function summarize(list) {
     const active = list.filter((x) => x.status !== 'off')
+    const counted = active.filter((x) => !x.optional)
     return {
       active,
-      open: active.filter((x) => x.status === 'open'),
+      open: counted.filter((x) => x.status === 'open'),
       finished: active.filter((x) => x.status !== 'open'),
       resting: list.filter((x) => x.status === 'off'),
-      done: active.filter((x) => x.status !== 'open').length,
+      done: counted.filter((x) => x.status !== 'open').length,
+      total: counted.length,
     }
   }
 
   const sections = $derived(d.groups.map((g) => ({ group: g, ...summarize(items.filter((x) => x.time === g.id)) })))
-  // A habit without a time shows on every time-of-day tab.
+  // Habits without a time have their own tab. A setting can also show them on every time-of-day tab.
   const anytime = $derived(summarize(items.filter((x) => x.time === null)))
+  const ANY_TAB = 'anytime'
+  const anySection = $derived({ group: { id: ANY_TAB, emoji: '🕒', name: 'Any time' }, ...anytime })
+  const hasAnytime = $derived(anytime.active.length > 0 || anytime.resting.length > 0)
   const everything = $derived(summarize(items))
 
   // The tab is a group ID or ALL_TAB. It starts at the current time of day.
@@ -97,8 +110,10 @@
   const ALL_TAB = 'all'
   const nowGroupId = $derived(currentGroupId(d.groups, store.clock.minutes))
   let picked = $state(null)
-  const tab = $derived(picked === ALL_TAB || d.groups.some((g) => g.id === picked) ? picked : nowGroupId)
-  const focus = $derived(sections.find((s) => s.group.id === tab))
+  const tab = $derived(
+    picked === ALL_TAB || (picked === ANY_TAB && hasAnytime) || d.groups.some((g) => g.id === picked) ? picked : nowGroupId,
+  )
+  const focus = $derived(tab === ANY_TAB ? anySection : sections.find((s) => s.group.id === tab))
 
   function timeLabel(time) {
     const g = d.groups.find((x) => x.id === time)
@@ -126,7 +141,7 @@
   let seen = { day: null, finished: new Set(), complete: new Set() }
   $effect(() => {
     const finished = new Set(items.filter((x) => x.status === 'done' || x.status === 'backup').map((x) => x.id))
-    const complete = new Set(sections.filter((s) => s.active.length && !s.open.length).map((s) => s.group.id))
+    const complete = new Set([...sections, anySection].filter((s) => s.total && !s.open.length).map((s) => s.group.id))
     const before = seen
     seen = { day, finished, complete }
     if (before.day !== day) return
@@ -198,12 +213,18 @@
   {#each sections as s (s.group.id)}
     <button role="tab" aria-selected={tab === s.group.id} class={['group', { selected: tab === s.group.id }]} onclick={() => (picked = s.group.id)}>
       <span>{s.group.emoji} {s.group.name}</span>
-      {@render count(s.done, s.active.length)}
+      {@render count(s.done, s.total)}
     </button>
   {/each}
+  {#if hasAnytime}
+    <button role="tab" aria-selected={tab === ANY_TAB} class={['group', { selected: tab === ANY_TAB }]} onclick={() => (picked = ANY_TAB)}>
+      <span>🕒 Any time</span>
+      {@render count(anytime.done, anytime.total)}
+    </button>
+  {/if}
   <button role="tab" aria-selected={tab === ALL_TAB} class={['group', { selected: tab === ALL_TAB }]} onclick={() => (picked = ALL_TAB)}>
     <span>☰ All</span>
-    {@render count(everything.done, everything.active.length)}
+    {@render count(everything.done, everything.total)}
   </button>
 </div>
 
@@ -227,11 +248,11 @@
     </section>
   {/if}
 {:else if focus}
-  {#if anytime.active.length || anytime.resting.length}
+  {#if settings.anytimeEverywhere && tab !== ANY_TAB && hasAnytime}
     <section class="stack anytime">
       <div class="row between">
         <h2 class="sub">🕒 Any time</h2>
-        {@render count(anytime.done, anytime.active.length)}
+        {@render count(anytime.done, anytime.total)}
       </div>
       {@render cards(shown(anytime.active), false)}
       {@render resting(anytime)}
@@ -239,17 +260,9 @@
   {/if}
 
   <section class="stack">
-    <div class="row between">
-      <h2>{focus.group.emoji} {focus.group.name}</h2>
-      {#if focus.open.length > 1 && !future}
-        <label class="row small muted toggle">
-          <input type="checkbox" bind:checked={oneAtATime} />
-          One at a time
-        </label>
-      {/if}
-    </div>
+    <h2>{focus.group.emoji} {focus.group.name}</h2>
     {@render calm(focus)}
-    {#if oneAtATime && !future && focus.open.length > 1}
+    {#if settings.oneAtATime && !future && focus.open.length > 1}
       {@render card(focus.open[0], false)}
       <p class="muted small">{focus.open.length - 1} more after this one.</p>
       {#if !hideDone}{#each focus.finished as x (x.id)}{@render card(x, false)}{/each}{/if}
@@ -284,7 +297,7 @@
 {#snippet calm(s)}
   {#if s.active.length === 0}
     <div class="card calm">Nothing planned here. Enjoy the space. 🍃</div>
-  {:else if s.open.length === 0 && !future}
+  {:else if s.total && s.open.length === 0 && !future}
     <div class="card calm"><strong>{s.group.name} is done.</strong> Well done. 🌿</div>
   {/if}
 {/snippet}

@@ -4,6 +4,9 @@
   import { checkinId, streak, routinesFor, timesOf, dayProgress, targetOf, countOf, slotsOf } from '../lib/logic.js'
   import { openCard } from '../lib/card.svelte.js'
   import RoutineChecklist from './RoutineChecklist.svelte'
+  import ImageTile from './ImageTile.svelte'
+  import { coverOf } from '../lib/imagestore.svelte.js'
+  import { settings } from '../lib/settings.svelte.js'
 
   // readonly is for days in the future. You can see the plan but not mark it.
   // With timeSlot set, the card is one time of day of the habit ({ routine, time }). It has its own Done.
@@ -21,6 +24,8 @@
   const checkin = $derived(d.checkinByKey.get(checkinId(habit.id, day, routine?.id, timeSlot?.time)))
   const progress = $derived(timeSlot ? dayProgress(habit, day, d) : null)
   const finished = $derived(status === 'done' || status === 'backup')
+  // With the setting on, the card shows one picture: the routine's for a routine card, or else the habit's.
+  const picture = $derived(settings.showPictures ? ((routine && coverOf(routine.id, d.images)) ?? coverOf(habit.id, d.images)) : null)
   const streakTip = $derived(`Streak: ${days} ${days === 1 ? 'day' : 'days'}`)
 
   // A counter habit counts towards a target, for example 8 glasses. The count can go past the target.
@@ -51,14 +56,15 @@
   }
 </script>
 
-<article class={['habit card', { finished }]} style:--tone={`var(--${category?.color ?? 'sage'})`}>
+<article class={['habit card', { finished, pictured: !!picture }]} style:--tone={`var(--${category?.color ?? 'sage'})`}>
+  <div class="main">
     <div class="top">
       <div>
         <p class="small muted cat">
           {category?.emoji} {category?.name ?? ''}{#if timeLabel}<span class="time"> · {timeLabel}</span>{/if}
         </p>
         <button class="quiet title" onclick={() => openCard(habit.id, day)} {@attach tip('Open card')}>
-          <h3>{habit.name}{#if routine}<span class="slot"> · {routine.name}</span>{/if}</h3>
+          <h3>{habit.name}{#if routine}<span class="slot"> · {routine.name}</span>{/if}{#if routine?.optional}<span class="optional"> optional</span>{/if}</h3>
         </button>
       </div>
       <div class="badges">
@@ -94,18 +100,45 @@
         {#if !target}<button class="primary" onclick={() => mark('done')}>Done</button>{/if}
         {#each habit.backups ?? [] as b (b)}
           <button onclick={() => mark('backup', b)} {@attach tip('Counts for the streak')}>
-            Did backup: {b}
+            Backup: {b}
           </button>
         {/each}
         <span class="spacer"></span>
-        <button class="quiet small" onclick={() => mark('skip')} {@attach tip('Skip today. The streak is kept.')}>Not today</button>
+        <button class="quiet small skip" onclick={() => mark('skip')} {@attach tip('Skip today. The streak is kept.')}>Not today</button>
       {/if}
     </div>
+  </div>
+  {#if picture}
+    <button class="picture" onclick={() => openCard(habit.id, day)} aria-label="Open card">
+      <ImageTile image={picture} />
+    </button>
+  {/if}
 </article>
 
 <style>
   .habit {
     border-left: 6px solid var(--tone);
+  }
+
+  .pictured {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .main {
+    min-width: 0;
+  }
+
+  .picture {
+    --tile-h: 96px;
+    width: 96px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-2);
   }
 
   /* A finished habit stays on the page so that its steps can be seen. It is lighter, so open habits stand out. */
@@ -156,6 +189,17 @@
     font-weight: 400;
   }
 
+  .optional {
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 0.45rem;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+  }
+
   .badges {
     display: flex;
     gap: 0.35rem;
@@ -177,6 +221,33 @@
 
   .actions {
     margin-top: 1rem;
+  }
+
+  /* The buttons of a habit use the colour of its category. */
+  .habit .primary {
+    background: var(--tone);
+    border-color: var(--tone);
+    color: var(--on-tone);
+  }
+
+  .habit .primary:hover {
+    background: color-mix(in srgb, var(--tone) 85%, var(--text));
+  }
+
+  .actions button:not(.primary):not(.quiet) {
+    border-color: color-mix(in srgb, var(--tone) 70%, var(--line));
+  }
+
+  .actions button:not(.primary):not(.quiet):hover {
+    background: color-mix(in srgb, var(--tone) 20%, var(--surface));
+    border-color: var(--tone);
+  }
+
+  /* "Not today" stays quiet, and turns into a soft red button on hover. */
+  .skip:hover {
+    color: #b0574a;
+    background: color-mix(in srgb, #b0574a 12%, var(--surface));
+    border-color: color-mix(in srgb, #b0574a 45%, var(--surface));
   }
 
   .counter {
@@ -212,6 +283,6 @@
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: var(--accent);
+    background: var(--tone);
   }
 </style>

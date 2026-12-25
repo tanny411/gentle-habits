@@ -18,7 +18,10 @@
     </li>
     <li><strong>Percentages:</strong> the part of the planned days that were done. For a counter, a day below the max counts as a part, for example 3 of 5.</li>
     <li><strong>Several times a day:</strong> each time has its own Done. The day counts when all of its times are done.</li>
-    <li><strong>Colours:</strong> on group rows, a darker colour means that more of the group was done that day.</li>
+    <li><strong>Optional routines:</strong> you can mark them done, but they do not count for the streak or the percentages.</li>
+    <li><strong>Colours:</strong> a light colour means partly done. The full colour means everything was done that day.</li>
+    <li><strong>Average:</strong> for a counter, the mean count on the planned days. For example 3, 2, 3, 2 and 3 give 2.6.</li>
+    <li><strong>Details:</strong> click a square to see what was done on that day, and how its number was worked out.</li>
   </ul>
 </section>
 

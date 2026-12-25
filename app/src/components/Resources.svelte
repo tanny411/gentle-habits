@@ -71,7 +71,7 @@
       </li>
     {/if}
   {:else}
-    {#if ownerId}<li class="muted small">No notes or links yet.</li>{/if}
+    {#if ownerId}<li class="muted small">No notes yet.</li>{/if}
   {/each}
 </ul>
 

@@ -122,7 +122,11 @@ export function dayProgress(habit, day, data) {
   if (whole && !whole.deleted && (whole.status === 'done' || whole.status === 'backup')) {
     return { status: whole.status, done: today.length || 1, total: today.length || 1, count: countOf(whole) }
   }
-  const parts = today.map((s) => part(habit, day, data, s)).filter((x) => x.status !== 'off')
+  // An optional routine can be done, but it does not count for the streak or the percentages.
+  const parts = today
+    .filter((s) => !s.routine?.optional)
+    .map((s) => part(habit, day, data, s))
+    .filter((x) => x.status !== 'off')
   if (!parts.length) return { status: 'off', done: 0, total: 0, count: 0 }
   const finished = parts.filter((x) => x.status === 'done' || x.status === 'backup')
   const status = finished.length < parts.length ? 'open' : finished.some((x) => x.status === 'backup') ? 'backup' : 'done'

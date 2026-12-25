@@ -8,7 +8,7 @@
 
   // The steps of a routine for one day. The checks do not change the habit status or the streak.
   // checkable false shows the steps as a plain list. notPlanned adds a note that the routine is not planned on this day.
-  // details adds the images, notes and links of each step. The day view leaves them out to stay short.
+  // details adds the images and notes of each step. The day view leaves them out to stay short.
   // collapsible shows only the title until you open it. The day view uses it to stay short.
   let { routine, day, readonly = false, checkable = true, notPlanned = false, details = false, collapsible = false } = $props()
 

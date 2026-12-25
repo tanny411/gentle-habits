@@ -2,11 +2,11 @@
   import { store } from '../lib/store.svelte.js'
   import { card, closeCard } from '../lib/card.svelte.js'
   import { streak, dayProgress, timesLabel } from '../lib/logic.js'
-  import { WEEKDAYS, shortLabel } from '../lib/dates.js'
+  import { daysList, shortLabel } from '../lib/dates.js'
   import { tip } from '../lib/tooltip.svelte.js'
   import HabitInfo from './HabitInfo.svelte'
 
-  // The full card of one habit: images, backups, routines, notes and links.
+  // The full card of one habit: images, backups, routines and notes.
   // The day view shows only the short form of a habit. This card shows everything.
   const d = $derived(store.data)
   const habit = $derived(card.habitId ? d.habits.find((h) => h.id === card.habitId) : null)
@@ -26,7 +26,7 @@
     if (!habit && dialog.open) dialog.close()
   })
 
-  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? list.map((n) => WEEKDAYS[n]).join(', ') : 'No days')
+  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? daysList(list, ', ') : 'No days')
   const STATUS = { done: '✓ Done', backup: '✓ Backup done', open: 'Not done yet', off: 'Rest day' }
 </script>
 

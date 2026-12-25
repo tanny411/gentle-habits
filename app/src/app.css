@@ -14,6 +14,8 @@
   --sky: #9bc1d3;
   --rose: #ddb2a4;
   --sand: #d9c296;
+  /* Text on a category colour. The category colours are light in both themes, so dark text is easy to read. */
+  --on-tone: #262b28;
 
   --radius: 16px;
   --shadow: 0 1px 2px rgb(60 50 40 / 6%), 0 4px 16px rgb(60 50 40 / 5%);
@@ -178,12 +180,23 @@ label.field > select {
   font-size: 1rem;
 }
 
-/* Day squares. Progress and the habit page use them. */
+/* Day squares. Progress and the habit page use them. Some are buttons, so the button look is removed here. */
 .cell {
   display: inline-block;
   width: var(--cell, 14px);
   height: var(--cell, 14px);
   border-radius: 4px;
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+button.cell:not(:disabled) {
+  cursor: pointer;
+}
+
+button.cell:disabled {
+  cursor: default;
 }
 
 .s-done {

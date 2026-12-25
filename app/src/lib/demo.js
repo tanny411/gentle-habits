@@ -116,7 +116,7 @@ const DEMO_ROUTINES = [
   {
     id: 'demo-rtn-outing', name: 'Weekend outing', habitId: 'hab-outside', days: [6],
     steps: [
-      { name: 'Pick a place from the list', detail: 'see notes and links' },
+      { name: 'Pick a place from the list', detail: 'see notes' },
       { name: 'Pack water and a snack', detail: '' },
       { name: 'Leave the house before noon', detail: '' },
     ],
@@ -222,7 +222,7 @@ export async function seedDemoExtras(today) {
   })
 }
 
-// Demo images, notes and links for single routine steps.
+// Demo images and notes for single routine steps.
 const STEP_IMAGES = {
   squat: svg(
     `<circle cx="200" cy="62" r="20" fill="#5f8a70"/><path d="M200 84 L200 140 L160 150 L170 205" stroke="#5f8a70" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>

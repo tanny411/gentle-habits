@@ -131,3 +131,14 @@ export function habitWeekdays(cells) {
     return { weekday: n, done: t.done, counted: t.total, rate: t.total ? t.done / t.total : null }
   })
 }
+
+// How strong the colour of a square is, from 0 to 100, for the part that was done.
+// A complete day gets the full colour. A part gets at most PART_MAX, so that 5 of 6 does not look complete.
+// Any part above 0 gets at least PART_MIN, so that it does not look like nothing was done.
+const PART_MIN = 15
+const PART_MAX = 55
+export function shade(ratio) {
+  if (!ratio) return 0
+  if (ratio >= 1) return 100
+  return PART_MIN + (PART_MAX - PART_MIN) * ratio
+}

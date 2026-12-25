@@ -2,10 +2,11 @@
   import { tip } from '../lib/tooltip.svelte.js'
   import { store } from '../lib/store.svelte.js'
   import { addDays, weekday, parseDay, toDayStr, shortLabel, WEEKDAYS } from '../lib/dates.js'
-  import { daysBetween, habitStats, groupStats, weekdayStats } from '../lib/stats.js'
+  import { daysBetween, habitStats, groupStats, weekdayStats, shade } from '../lib/stats.js'
   import { checkinId, slotsOf, timesOf } from '../lib/logic.js'
   import HabitDetail from '../components/HabitDetail.svelte'
   import HowItWorks from '../components/HowItWorks.svelte'
+  import { openDayDetail } from '../lib/daydetail.svelte.js'
 
   // With a habit ID in the address, this page shows that one habit.
   let { param = null } = $props()
@@ -82,7 +83,7 @@
       const single = (h) => !slotsOf(h, d).length && timesOf(h, d).length === 1
       const out = d.groups.map((g) => ({ section: g, habits: visible.filter((h) => single(h) && timesOf(h, d)[0] === g.id) }))
       const rest = visible.filter((h) => !single(h))
-      if (rest.length) out.push({ section: { id: 'any-time', emoji: '🕒', name: 'Any time / several times' }, habits: rest })
+      if (rest.length) out.push({ section: { id: 'any-time', emoji: '🕒', name: 'Any time' }, habits: rest })
       return out
     }
     const known = new Set(d.categories.map((c) => c.id))
@@ -161,8 +162,6 @@
     return c.ratio === null ? `${shortLabel(c.day)}: nothing planned` : `${shortLabel(c.day)}: ${c.done} of ${c.active} done`
   }
 
-  // Any done habit shows at least a light colour, so that it is not the same as 0 done.
-  const shade = (ratio) => (ratio ? 20 + 80 * ratio : 0)
   const showDayNumber = (i) => days.length <= 31 || i % 7 === 0
 </script>
 
@@ -215,7 +214,7 @@
   <span {@attach tip('Not done')}><i class="cell s-missed"></i> not done</span>
   <span {@attach tip('Covered by a streak freeze')}><i class="cell s-frozen"></i> streak freeze</span>
   <span {@attach tip('Rest day')}><i class="cell s-off"></i> rest day</span>
-  <span {@attach tip('Darker means more done')}><i class="cell g" style:--p={20}></i><i class="cell g" style:--p={60}></i><i class="cell g" style:--p={100}></i> part of group done</span>
+  <span {@attach tip('Light means partly done. Full colour means all done.')}><i class="cell g" style:--p={shade(0.3)}></i><i class="cell g" style:--p={shade(0.8)}></i><i class="cell g" style:--p={100}></i> partly done, all done</span>
 </div>
 
 <div class="scroll">
@@ -234,29 +233,29 @@
       {#if g.habits.length}
         <div class="row-label group-label">
           {const open = $derived(!collapsed.includes(g.group.id))}
-          <button class="quiet toggle" onclick={() => toggleGroup(g.group.id)} aria-expanded={open}>
+          <button class="quiet toggle" onclick={() => toggleGroup(g.group.id)} aria-expanded={open} {@attach tip(`${pct(g.rate)} done in this range`)}>
             <span class="caret" aria-hidden="true">{open ? '▾' : '▸'}</span>
             <strong>{g.group.emoji} {g.group.name}</strong>
           </button>
-          <span class="small muted">
-            <span {@attach tip(`${pct(g.rate)} done`)}>{pct(g.rate)} done</span>
-          </span>
         </div>
         {#each g.cells as c (c.day)}
-          <i
+          <button
+            type="button"
             class={['cell', 'g', { rest: c.ratio === null, zero: c.ratio === 0 && !c.isToday }]}
             style:--p={shade(c.ratio)}
+            disabled={c.day > today}
+            onclick={() => openDayDetail(c.day, g.habits.map((h) => h.habit.id), `${g.group.emoji} ${g.group.name}`)}
+            aria-label={groupTitle(c)}
             {@attach tip(groupTitle(c))}
-          ></i>
+          ></button>
         {/each}
 
         {#each collapsed.includes(g.group.id) ? [] : g.habits as h (h.habit.id)}
           <div class="row-label habit-label">
             <a class="name" href={`#progress/${h.habit.id}`} {@attach tip('Open habit')}>{h.habit.name}</a>
             <span class="small muted">
-              <span {@attach tip(`${pct(h.rate)} done`)}>{pct(h.rate)}</span> ·
               <span {@attach tip('Best streak in this range')}>best {h.best}</span> ·
-              <span {@attach tip('Current streak')}>🔥 {h.current}</span>
+              <span {@attach tip(`Current streak · ${pct(h.rate)} done in this range`)}>🔥 {h.current}</span>
               {#if h.freezes || h.frozenInRange.length}
                 · <span {@attach tip(freezeTip(h))}>🧊 {h.freezes}</span>
               {/if}
@@ -264,9 +263,23 @@
           </div>
           {#each h.cells as c (c.day)}
             {#if (h.multi || h.target) && (c.total || c.status === 'missed')}
-              <i class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' && !c.frozen, frozen: c.frozen && c.done === 0 }]} style:--p={shade(c.total ? c.done / c.total : 0)} {@attach tip(habitTitle(c, h.habit, true))}></i>
+              <button
+                type="button"
+                class={['cell', 'g', { zero: c.done === 0 && c.status === 'missed' && !c.frozen, frozen: c.frozen && c.done === 0 }]}
+                style:--p={shade(c.total ? c.done / c.total : 0)}
+                onclick={() => openDayDetail(c.day, [h.habit.id])}
+                aria-label={habitTitle(c, h.habit, true)}
+                {@attach tip(habitTitle(c, h.habit, true))}
+              ></button>
             {:else}
-              <i class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`]} {@attach tip(habitTitle(c, h.habit, false))}></i>
+              <button
+                type="button"
+                class={['cell', c.frozen ? 's-frozen' : `s-${c.status}`]}
+                disabled={c.status === 'none'}
+                onclick={() => openDayDetail(c.day, [h.habit.id])}
+                aria-label={habitTitle(c, h.habit, false)}
+                {@attach tip(habitTitle(c, h.habit, false))}
+              ></button>
             {/if}
           {/each}
         {/each}

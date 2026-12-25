@@ -1,10 +1,11 @@
 <script>
-  import { store, save, patch, remove } from '../lib/store.svelte.js'
+  import { store, save, patch, remove, setOrder } from '../lib/store.svelte.js'
   import { newId } from '../lib/db.js'
-  import { WEEKDAYS } from '../lib/dates.js'
+  import { WEEKDAYS, WEEK_ORDER, daysList } from '../lib/dates.js'
   import { timesOf, timesLabel, targetOf, slotsOf } from '../lib/logic.js'
   import TimeChips from './TimeChips.svelte'
   import RoutineDialog from './RoutineDialog.svelte'
+  import SortableList from './SortableList.svelte'
   import Resources from './Resources.svelte'
   import Images from './Images.svelte'
 
@@ -42,20 +43,22 @@
 
   const timeName = (r) => (timesLabel(r, d) ? `${timesLabel(r, d)} · ` : '')
 
-  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? list.map((n) => WEEKDAYS[n]).join(' ') : 'No days')
+  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? daysList(list) : 'No days')
 
   const set = (changes) => patch('habits', habit, changes)
 
   function toggleDay(n) {
-    const days = habit.days ?? []
-    set({ days: days.includes(n) ? days.filter((x) => x !== n) : [...days, n].sort() })
+    set((cur) => {
+      const days = cur.days ?? []
+      return { days: days.includes(n) ? days.filter((x) => x !== n) : [...days, n].sort() }
+    })
   }
 
   function addBackup(e) {
     e.preventDefault()
     const b = newBackup.trim()
-    if (!b || habit.backups?.includes(b)) return
-    set({ backups: [...(habit.backups ?? []), b] })
+    if (!b) return
+    set((cur) => ({ backups: cur.backups?.includes(b) ? cur.backups : [...(cur.backups ?? []), b] }))
     newBackup = ''
   }
 
@@ -126,10 +129,11 @@
   <div class="field">
     Days
     <div class="row">
-      {#each WEEKDAYS as w, n (w)}
+      {#each WEEK_ORDER as n (n)}
+        {const w = WEEKDAYS[n]}
         <button type="button" class={['chip', { on: habit.days?.includes(n) }]} onclick={() => toggleDay(n)}>{w}</button>
       {/each}
-      <button type="button" class="quiet small" onclick={() => set({ days: habit.days?.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6] })}>
+      <button type="button" class="quiet small" onclick={() => set((cur) => ({ days: cur.days?.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6] }))}>
         {habit.days?.length === 7 ? 'Clear' : 'Every day'}
       </button>
     </div>
@@ -141,7 +145,7 @@
       {#each habit.backups ?? [] as b (b)}
         <span class="chip on">
           {b}
-          <button class="quiet x" aria-label="Remove backup {b}" onclick={() => set({ backups: habit.backups.filter((x) => x !== b) })}>✕</button>
+          <button class="quiet x" aria-label="Remove backup {b}" onclick={() => set((cur) => ({ backups: (cur.backups ?? []).filter((x) => x !== b) }))}>✕</button>
         </span>
       {/each}
     </div>
@@ -154,37 +158,32 @@
   <div class="field">
     Routines (lists of steps for this habit)
     {#if routines.length}
-      <ul class="routines">
-        {#each routines as r (r.id)}
-          <li>
-            <button class="routine-row" onclick={() => (openRoutineId = r.id)}>
-              <span>{r.name}</span>
-              <span class="small muted">{timeName(r)}{daysText(r.days)} · {r.steps?.length ?? 0} {r.steps?.length === 1 ? 'step' : 'steps'}</span>
-            </button>
-          </li>
-        {/each}
-      </ul>
+      <SortableList items={routines} key={(r) => r.id} onreorder={(ids) => setOrder('routines', ids)} inline gap="0.35rem">
+        {#snippet item(r)}
+          <button class="routine-row" onclick={() => (openRoutineId = r.id)}>
+            <span>{r.name}</span>
+            <span class="small muted">{timeName(r)}{daysText(r.days)} · {r.steps?.length ?? 0} {r.steps?.length === 1 ? 'step' : 'steps'}</span>
+          </button>
+        {/snippet}
+      </SortableList>
     {/if}
     <div><button class="small" onclick={addRoutine}>+ Add routine</button></div>
   </div>
 
   <div class="field">
-    Images (shown on the habit card)
-    <Images ownerId={habit.id} editable />
+    Images
+    <Images ownerId={habit.id} editable choosable name={habit.name} />
   </div>
 
   <div class="field">
-    Notes and links for this habit
+    Notes for this habit
     <Resources {resources} ownerId={habit.id} />
   </div>
 
-  <div class="field">
-    Hide for now
-    <label class="row hide">
-      <input type="checkbox" checked={!!habit.hidden} onchange={(e) => set({ hidden: e.target.checked })} />
-      <span>Hidden habits do not show on Today or Rest days. Their streak breaks while they are hidden.</span>
-    </label>
-  </div>
+  <label class="row hide">
+    <input type="checkbox" checked={!!habit.hidden} onchange={(e) => set({ hidden: e.target.checked })} />
+    <span>Hide for now</span>
+  </label>
 
   <div class="row end">
     <button class="quiet small danger" onclick={deleteHabit}>Delete habit</button>
@@ -228,13 +227,6 @@
     flex: 1;
   }
 
-  .routines {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.35rem;
-  }
 
   .routine-row {
     width: 100%;
@@ -251,13 +243,17 @@
     margin: 0;
   }
 
+  .hide {
+    gap: 0.4rem;
+    color: var(--text);
+  }
+
+  .hide input {
+    accent-color: var(--accent);
+  }
+
   .num {
     width: 6rem;
   }
 
-  .hide {
-    flex-wrap: nowrap;
-    align-items: start;
-    color: var(--text);
-  }
 </style>

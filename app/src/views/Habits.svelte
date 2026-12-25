@@ -1,11 +1,13 @@
 <script>
-  import { store, save, patch, remove } from '../lib/store.svelte.js'
+  import { store, save, patch, remove, setOrder } from '../lib/store.svelte.js'
   import { newId } from '../lib/db.js'
-  import { WEEKDAYS } from '../lib/dates.js'
+  import { daysList } from '../lib/dates.js'
   import HabitEditor from '../components/HabitEditor.svelte'
+  import SortableList from '../components/SortableList.svelte'
   import Resources from '../components/Resources.svelte'
   import { tip } from '../lib/tooltip.svelte.js'
   import { slotsOf, timesOf, timesLabel } from '../lib/logic.js'
+  import { addPicturesToAll } from '../lib/pictures.js'
 
   const d = $derived(store.data)
   const COLORS = ['sage', 'lavender', 'sky', 'rose', 'sand']
@@ -19,7 +21,16 @@
   })
   let openCategoryId = $state(null)
 
-  // A habit with routines at several times, or with no time, is listed under "Any time or several times".
+  let adding = $state(false)
+  let pictureMessage = $state('')
+  async function addPictures() {
+    adding = true
+    const n = await addPicturesToAll(d)
+    adding = false
+    pictureMessage = n ? `Added ${n} ${n === 1 ? 'picture' : 'pictures'}.` : 'Nothing new to add. Everything with a matching name already has a picture.'
+  }
+
+  // A habit with routines at several times, or with no time, is listed under "Any time".
   const multi = (h) => slotsOf(h, d).length > 0
   const single = (h) => !multi(h) && timesOf(h, d).length === 1
   const inGroup = (g) => d.habits.filter((h) => single(h) && timesOf(h, d)[0] === g.id)
@@ -68,13 +79,19 @@
   function daysText(days = []) {
     if (days.length === 7) return 'Every day'
     if (!days.length) return 'No days'
-    return days.map((n) => WEEKDAYS[n]).join(' ')
+    return daysList(days)
   }
 </script>
 
 <header class="head">
   <h1>Habits</h1>
   <p class="muted">Change anything here. Your history stays safe.</p>
+  <div class="row pictures">
+    <button class="small" onclick={addPictures} disabled={adding} {@attach tip('Adds a matching drawing to habits, routines and steps that have no picture yet')}>
+      🎨 {adding ? 'Adding…' : 'Add pictures'}
+    </button>
+    {#if pictureMessage}<span class="small muted">{pictureMessage}</span>{/if}
+  </div>
 </header>
 
 <section class="stack">
@@ -96,7 +113,7 @@
     </div>
   {/each}
   <div class="card stack">
-    <h3 class="any">🕒 Any time or several times</h3>
+    <h3 class="any">🕒 Any time</h3>
     <p class="small muted">
       Habits with no time of day show on every time-of-day tab. Habits whose routines have their own times show each
       routine at its time.
@@ -108,37 +125,35 @@
 </section>
 
 {#snippet habitList(habits)}
-  <ul class="habits">
-    {#each habits as h (h.id)}
+  <SortableList items={habits} key={(h) => h.id} onreorder={(ids) => setOrder('habits', ids)} inline gap="0.35rem">
+    {#snippet item(h)}
       {const c = $derived(d.categories.find((c) => c.id === h.categoryId))}
-      <li>
-        <div class="row line">
-          <button
-            class={['habit-row', { hidden: h.hidden }]}
-            onclick={() => (openHabitId = openHabitId === h.id ? null : h.id)}
-            aria-expanded={openHabitId === h.id}
-          >
-            <span>{c?.emoji ?? '•'} {h.name}</span>
-            <span class="small muted">
-              {h.hidden ? 'Hidden' : multi(h) ? `${slotsOf(h, d).length} times a day · ${timesLabel(h, d) || 'see routines'}` : daysText(h.days)}{h.backups?.length ? ' · has backup' : ''}
-            </span>
-          </button>
-          <a class="small progress" href={`#progress/${h.id}`} aria-label="Progress of {h.name}" {@attach tip('See progress')}>📈</a>
-          <button class="quiet small eye" onclick={() => patch('habits', h, { hidden: !h.hidden })}>
-            {h.hidden ? 'Show' : 'Hide'}
-          </button>
-        </div>
-        {#if openHabitId === h.id}
-          <HabitEditor habit={h} onclose={() => (openHabitId = null)} />
-        {/if}
-      </li>
-    {/each}
-  </ul>
+      <div class="row line">
+        <button
+          class={['habit-row', { hidden: h.hidden }]}
+          onclick={() => (openHabitId = openHabitId === h.id ? null : h.id)}
+          aria-expanded={openHabitId === h.id}
+        >
+          <span>{c?.emoji ?? '•'} {h.name}</span>
+          <span class="small muted">
+            {h.hidden ? 'Hidden' : multi(h) && !slotsOf(h, d)[0]?.routine ? `${timesLabel(h, d)} · ${daysText(h.days)}` : daysText(h.days)}{h.backups?.length ? ' · has backup' : ''}
+          </span>
+        </button>
+        <a class="small progress" href={`#progress/${h.id}`} aria-label="Progress of {h.name}" {@attach tip('See progress')}>📈</a>
+        <button class="quiet small eye" onclick={() => patch('habits', h, { hidden: !h.hidden })}>
+          {h.hidden ? 'Show' : 'Hide'}
+        </button>
+      </div>
+      {#if openHabitId === h.id}
+        <HabitEditor habit={h} onclose={() => (openHabitId = null)} />
+      {/if}
+    {/snippet}
+  </SortableList>
 {/snippet}
 
 <section class="stack cats">
   <h2 class="h">Categories</h2>
-  <p class="muted small">Each category can have its own notes and links, such as books, classes or places to go.</p>
+  <p class="muted small">Each category can have its own notes, such as books, classes or places to go.</p>
   {#each d.categories as c (c.id)}
     <div class="card cat" style:--tone={`var(--${c.color})`}>
       <div class="row">
@@ -157,7 +172,7 @@
           {/each}
         </div>
         <button class="quiet small" onclick={() => (openCategoryId = openCategoryId === c.id ? null : c.id)}>
-          Notes and links ({d.resources.filter((r) => r.ownerId === c.id).length})
+          Notes ({d.resources.filter((r) => r.ownerId === c.id).length})
         </button>
         <button class="quiet small" onclick={() => deleteCategory(c)} aria-label="Delete {c.name}">✕</button>
       </div>
@@ -170,6 +185,10 @@
 </section>
 
 <style>
+  .pictures {
+    margin-top: 0.6rem;
+  }
+
   .head {
     margin-bottom: 1.25rem;
   }
@@ -197,13 +216,6 @@
     font-weight: 600;
   }
 
-  .habits {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.35rem;
-  }
 
   .line {
     flex-wrap: nowrap;

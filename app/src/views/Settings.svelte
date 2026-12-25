@@ -2,6 +2,29 @@
   import { settings, setSetting } from '../lib/settings.svelte.js'
   import { celebrate } from '../lib/celebrate.svelte.js'
   import { unlockAudio } from '../lib/sounds.js'
+  import { exportFile } from '../lib/sync.js'
+  import { deleteHistory, deleteEverything } from '../lib/reset.js'
+  import { DEMO } from '../lib/db.js'
+
+  let message = $state('')
+
+  async function clearHistory() {
+    const ok = confirm(
+      'Delete all history?\n\nThis deletes check-ins, step checks and rest days. Your habits, routines, notes, images, times of day and categories stay. Streaks start again from today.\n\nThis cannot be undone.',
+    )
+    if (!ok) return
+    await deleteHistory()
+    message = 'History deleted. Your habits start again from today.'
+  }
+
+  async function clearAll() {
+    const ok = confirm(
+      'Delete everything?\n\nThis deletes all habits, routines, notes, images, times of day, categories and history. Image files are also deleted from your images folder.\n\nThis cannot be undone.',
+    )
+    if (!ok) return
+    await deleteEverything()
+    message = 'Everything is deleted. Start on the Habits page.'
+  }
 
   function tryIt() {
     unlockAudio()
@@ -32,6 +55,46 @@
   <p class="small muted">The step timer bell plays when Sounds is on.</p>
 </section>
 
+<section class="card stack fresh">
+  <h2 class="h">Day view</h2>
+  <label class="row switch">
+    <input type="checkbox" checked={settings.showPictures} onchange={(e) => setSetting('showPictures', e.target.checked)} />
+    <span>Show pictures: one picture on each habit and routine. Choose it with the ☆ on a picture.</span>
+  </label>
+  <label class="row switch">
+    <input type="checkbox" checked={settings.oneAtATime} onchange={(e) => setSetting('oneAtATime', e.target.checked)} />
+    <span>One at a time: show only the next unfinished habit on each tab</span>
+  </label>
+  <label class="row switch">
+    <input type="checkbox" checked={settings.anytimeEverywhere} onchange={(e) => setSetting('anytimeEverywhere', e.target.checked)} />
+    <span>Show Any time habits on every time tab</span>
+  </label>
+</section>
+
+<section class="card stack fresh">
+  <h2 class="h">Start fresh</h2>
+  {#if DEMO}<p class="small muted">You are in demo mode. This changes only the demo data.</p>{/if}
+  <p class="small muted">Export a copy first if you might want the data later.</p>
+  <div class="row">
+    <button onclick={exportFile}>Export a copy first</button>
+  </div>
+  <div class="choice">
+    <div>
+      <strong>Delete history only</strong>
+      <p class="small muted">Check-ins, step checks and rest days are deleted. Habits, routines, notes, images, times of day and categories stay.</p>
+    </div>
+    <button class="danger" onclick={clearHistory}>Delete history</button>
+  </div>
+  <div class="choice">
+    <div>
+      <strong>Delete everything</strong>
+      <p class="small muted">All habits, routines, notes, images, times of day, categories and history are deleted.</p>
+    </div>
+    <button class="danger" onclick={clearAll}>Delete everything</button>
+  </div>
+  {#if message}<p class="small ok">{message}</p>{/if}
+</section>
+
 <style>
   .head {
     margin-bottom: 1.25rem;
@@ -47,6 +110,27 @@
 
   p {
     margin: 0;
+  }
+
+  .fresh {
+    margin-top: 1.5rem;
+  }
+
+  .choice {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .choice p {
+    margin-top: 0.15rem;
+  }
+
+  .ok {
+    color: var(--accent);
   }
 
   .switch input {

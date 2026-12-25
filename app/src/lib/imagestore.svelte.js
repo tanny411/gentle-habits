@@ -112,3 +112,21 @@ function fail(err) {
   if (err.name === 'NotAllowedError' || err.name === 'SecurityError') imageDir.status = 'needs-permission'
   else imageDir.error = err.message
 }
+
+// The picture that the day view shows for a habit or a routine: the one marked as cover, or else the first one.
+export function coverOf(ownerId, images) {
+  const own = images.filter((i) => i.ownerId === ownerId && !i.deleted)
+  return own.find((i) => i.cover) ?? own[0] ?? null
+}
+
+// Marks one picture as the cover of its owner. Only one picture of an owner is the cover.
+export async function setCover(image, images) {
+  const now = Date.now()
+  const own = images.filter((i) => i.ownerId === image.ownerId && !i.deleted)
+  await db.transaction('rw', db.images, async () => {
+    for (const i of own) {
+      const cover = i.id === image.id
+      if (!!i.cover !== cover) await db.images.put({ ...JSON.parse(JSON.stringify(i)), cover, updatedAt: now })
+    }
+  })
+}

@@ -28,6 +28,16 @@ export function weekday(str) {
 
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+// Lists of week days start on Monday. The day numbers stay the same: 0 is Sunday.
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0]
+
+// For example 'Mon Wed Sun'.
+export function daysList(days = [], separator = ' ') {
+  return WEEK_ORDER.filter((n) => days.includes(n))
+    .map((n) => WEEKDAYS[n])
+    .join(separator)
+}
+
 export function longLabel(str) {
   return parseDay(str).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
 }

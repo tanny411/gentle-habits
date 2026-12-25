@@ -1,12 +1,12 @@
 <script>
   import { store } from '../lib/store.svelte.js'
   import { routinesFor, timesLabel } from '../lib/logic.js'
-  import { WEEKDAYS } from '../lib/dates.js'
+  import { daysList } from '../lib/dates.js'
   import Images from './Images.svelte'
   import Resources from './Resources.svelte'
   import RoutineChecklist from './RoutineChecklist.svelte'
 
-  // Everything about a habit except its status: images, backups, routines with their steps, notes and links.
+  // Everything about a habit except its status: images, backups, routines with their steps, and notes.
   // The habit card and the habit page on Progress both show this.
   // checkable false shows routine steps as plain lists. The Progress page uses it, because it only shows information.
   let { habit, day, checkable = true } = $props()
@@ -21,11 +21,11 @@
 
   const timeName = (r) => (timesLabel(r, d) ? `${timesLabel(r, d)} · ` : '')
 
-  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? list.map((n) => WEEKDAYS[n]).join(', ') : 'No days')
+  const daysText = (list = []) => (list.length === 7 ? 'Every day' : list.length ? daysList(list, ', ') : 'No days')
 </script>
 
 <div class="info">
-  <Images ownerId={habit.id} />
+  <Images ownerId={habit.id} choosable />
 
   {#if habit.backups?.length}
     <section>
@@ -45,14 +45,14 @@
         notPlanned={checkable && !onDay.has(r.id)}
         details
       />
-      <Images ownerId={r.id} />
+      <Images ownerId={r.id} choosable />
       {@render links(d.resources.filter((x) => x.ownerId === r.id))}
     </section>
   {/each}
 
   {#if own.length}
     <section>
-      <h3>Notes and links</h3>
+      <h3>Notes</h3>
       <Resources resources={own} />
     </section>
   {/if}

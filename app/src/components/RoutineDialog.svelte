@@ -8,24 +8,37 @@
   const routine = $derived(routineId ? store.data.routines.find((r) => r.id === routineId) : null)
 
   let dialog
+
+  // A text field saves when it loses focus. Closing removes the field before that can happen.
+  // Therefore the field loses focus first, and its change is saved.
+  function close() {
+    document.activeElement?.blur?.()
+    dialog.close()
+  }
+
+  function cancel(e) {
+    e.preventDefault()
+    close()
+  }
+
   $effect(() => {
     if (routine && !dialog.open) dialog.showModal()
     if (!routine && dialog.open) dialog.close()
   })
 </script>
 
-<dialog bind:this={dialog} {onclose} onclick={(e) => e.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} {onclose} oncancel={cancel} onclick={(e) => e.target === dialog && close()}>
   {#if routine}
     <div class="body">
       <div class="row top">
         <h2>Routine</h2>
-        <button class="quiet close" onclick={() => dialog.close()} aria-label="Close">✕</button>
+        <button class="quiet close" onclick={close} aria-label="Close">✕</button>
       </div>
-      <RoutineEditor {routine} ondelete={() => dialog.close()} />
+      <RoutineEditor {routine} ondelete={close} />
       <div class="row end">
         <span class="small muted">Changes are saved as you type.</span>
         <span class="grow"></span>
-        <button class="primary" onclick={() => dialog.close()}>Done</button>
+        <button class="primary" onclick={close}>Done</button>
       </div>
     </div>
   {/if}
