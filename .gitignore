@@ -3,3 +3,5 @@ app/node_modules/
 app/.npm-cache/
 app/dist/
 .DS_Store
+# Personal notes about the work. They stay on this computer and are not published.
+prompt.txt

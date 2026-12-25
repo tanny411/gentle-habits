@@ -16,10 +16,6 @@ export function cellProgress(habit, day, data, today) {
   return { ...p, status: p.status === 'open' ? (day === today ? 'open' : 'missed') : p.status }
 }
 
-export function cellStatus(habit, day, data, today) {
-  return cellProgress(habit, day, data, today).status
-}
-
 const isDone = (s) => s === 'done' || s === 'backup'
 const isCounted = (s) => isDone(s) || s === 'missed'
 

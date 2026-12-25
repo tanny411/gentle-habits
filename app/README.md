@@ -16,6 +16,23 @@ The dev and preview addresses are different, and each address has its own data. 
 
 Add `?demo` to the address, for example http://localhost:4173/?demo, to see the app with 90 days of made-up data. Demo mode uses a separate database and does not use the data file. Therefore your real data does not change. To reset the demo data, delete the `gentle-habits-demo` database in Chrome DevTools (Application > IndexedDB).
 
+## Put the app on a phone (GitHub Pages)
+
+Android installs a web app only from an https address. GitHub Pages gives a free https address for a public repository.
+
+The workflow `.github/workflows/pages.yml` builds the app on GitHub and publishes it at each push. The built files (`app/dist`) are not in the repository.
+
+1. On GitHub, make a new **public** repository, for example `gentle-habits`. Leave it empty.
+2. Push this repository to it.
+3. On GitHub, open **Settings > Pages** and set **Source** to **GitHub Actions**.
+4. Open the **Actions** tab and wait until "Publish to GitHub Pages" is finished. If it ran before step 3, start it again with **Run workflow**.
+5. The app is at `https://<your-user-name>.github.io/gentle-habits/`.
+6. On the phone, open that address in Chrome. Open the menu (⋮) and choose **Install app**. After that, the app works without internet.
+
+To update the app, push the changes. The phone gets the new version the next time it opens the app with internet.
+
+The data on the phone is separate from the data on the laptop. To copy it, use "Export a copy" on one device and "Import a copy" on the other.
+
 ## Where the data is
 
 The main copy of the data is a JSON file on the laptop. You choose this file on the "Your data" page. The app saves every change to the file less than one second after the change. When the app opens, it reads the file and merges it into the browser database.
