@@ -2,7 +2,8 @@
   import { store, stepsDone } from '../lib/store.svelte.js'
   import { dayDetail, closeDayDetail } from '../lib/daydetail.svelte.js'
   import { longLabel } from '../lib/dates.js'
-  import { checkinId, slotsOf, slotsOn, slotStatus, dayProgress, targetOf, countOf, isScheduled, planFor, streakInfo, routinesFor, timesLabel } from '../lib/logic.js'
+  import { moodOf } from '../lib/mood.js'
+  import { checkinId, isMood, slotsOf, slotsOn, slotStatus, dayProgress, targetOf, countOf, isScheduled, planFor, streakInfo, routinesFor, timesLabel } from '../lib/logic.js'
 
   // What happened on one day, and how the number for that day was worked out.
   // With one habit it shows each part of the day, the steps and the streak. With several habits it shows each habit's share.
@@ -115,6 +116,14 @@
               {/each}
             </ul>
             <p class="calc"><strong>This day:</strong> {sum(h)}</p>
+            {#if isMood(h)}
+              {const c = $derived(d.checkinByKey.get(checkinId(h.id, day)))}
+              {const m = $derived(c && !c.deleted && c.status === 'done' ? moodOf(c.mood) : null)}
+              {#if m}
+                <p class="mood"><span class="face" aria-hidden="true">{m.face}</span> <strong>{m.label}</strong></p>
+                {#if c.note}<p class="small mood-note">“{c.note}”</p>{/if}
+              {/if}
+            {/if}
             <p class="small muted">
               🔥 Streak on this day: {info.values.get(day) ?? 0}
               {#if info.frozen.has(day)} · 🧊 a streak freeze covered this day{/if}
@@ -168,6 +177,19 @@
 </dialog>
 
 <style>
+  .mood {
+    margin: 0.25rem 0 0;
+  }
+
+  .mood .face {
+    font-size: 1.4rem;
+  }
+
+  .mood-note {
+    margin: 0.25rem 0 0;
+    white-space: pre-wrap;
+  }
+
   dialog {
     border: none;
     padding: 0;

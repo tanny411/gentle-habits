@@ -31,20 +31,21 @@
 </script>
 
 <div class="routine">
-  {#if collapsible}
+  <!-- A routine without steps shows only its name. It has nothing to open. -->
+  {#if collapsible && steps.length}
     <button class="quiet title small toggle" onclick={() => (open = !open)} aria-expanded={open}>
       <span class="caret" aria-hidden="true">{open ? '▾' : '▸'}</span>
       <strong>{routine.name}</strong>
       {#if checkable && steps.length}<span class="muted"> · {count} of {steps.length}</span>{/if}
     </button>
   {:else}
-    <p class="title small">
+    <p class={['title', 'small', { indent: collapsible }]}>
       <strong>{routine.name}</strong>
       {#if checkable && steps.length}<span class="muted"> · {count} of {steps.length}</span>{/if}
       {#if notPlanned}<span class="muted"> · not planned on this day</span>{/if}
     </p>
   {/if}
-  {#if showSteps}
+  {#if showSteps && steps.length}
   <ul>
     {#each steps as step (step.id)}
       <li>
@@ -87,6 +88,15 @@
 
   .title {
     margin: 0 0 0.3rem;
+  }
+
+  .title:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Lines up the name with the names of routines that have a caret. */
+  .indent {
+    padding-left: 1.15rem;
   }
 
   .toggle {

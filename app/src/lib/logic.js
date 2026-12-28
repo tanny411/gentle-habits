@@ -31,9 +31,9 @@ export function timesOf(record, data) {
 // A routine without its own times ("same as the habit") uses the habit's times.
 // Without such routines, a habit with two or more times gives one slot for each time.
 // A habit with one time or no time has no slots. It has one Done for each day.
-// A counter habit has one count for each day, so it has no slots.
+// A counter or a mood habit has one check-in for each day, so it has no slots.
 export function computeSlots(habit, data) {
-  if (targetOf(habit)) return []
+  if (onePerDay(habit)) return []
   const routines = (data.routines ?? []).filter((r) => r.habitId === habit.id)
   const times = timesOf(habit, data)
   if (routines.some((r) => timesOf(r, data).length)) {
@@ -70,6 +70,16 @@ export function planFor(skips, habitId, day) {
 export function targetOf(habit) {
   const n = Number(habit.target)
   return n > 0 ? n : null
+}
+
+// A mood habit saves one of five mood levels each day, and an optional note. A saved mood makes the day done.
+export function isMood(habit) {
+  return habit?.kind === 'mood'
+}
+
+// A counter or a mood habit has one check-in for each day. Therefore it has one time of day and no slots.
+export function onePerDay(habit) {
+  return !!targetOf(habit) || isMood(habit)
 }
 
 // The count of a check-in. A check-in from before the habit was a counter has no count.
@@ -143,7 +153,7 @@ export function dayStatus(habit, day, data) {
 }
 
 // Streak freezes: every DAYS_PER_FREEZE done days in a streak earn one freeze. There is no limit to how many are saved.
-// A missed planned day uses a freeze, if there is one and fewer than FREEZES_PER_WEEK were used in that week.
+// A missed planned day uses a freeze, if there is a streak, a saved freeze, and fewer than FREEZES_PER_WEEK were used in that week.
 // Then the streak continues, but the missed day does not add to it. Weeks start on Monday.
 export const DAYS_PER_FREEZE = 7
 export const FREEZES_PER_WEEK = 2
@@ -184,9 +194,10 @@ export function streakInfo(habit, data, day) {
       }
     } else if (s === 'open' && d !== day) {
       // A missed day. The last day is not missed while it is still open.
+      // A freeze is used only when there is a streak to keep. Otherwise it stays saved for the next streak.
       const week = mondayOf(d)
       const used = usedInWeek.get(week) ?? 0
-      if (freezes > 0 && used < FREEZES_PER_WEEK) {
+      if (current > 0 && freezes > 0 && used < FREEZES_PER_WEEK) {
         freezes--
         usedInWeek.set(week, used + 1)
         frozen.add(d)

@@ -84,3 +84,10 @@ export function playTimerEnd() {
     tone(1320, s, 0.4, { gain: 0.05 })
   })
 }
+
+// The sound for a new streak freeze: high, soft notes that fall like ice crystals, then a bright bell.
+export function playFreeze() {
+  ;[2093, 1760, 1568, 1318.5, 1174.7].forEach((f, i) => tone(f, i * 0.06, 0.35, { type: 'triangle', gain: 0.06 }))
+  tone(1568, 0.4, 1.2, { gain: 0.08 })
+  tone(2349.3, 0.4, 0.9, { gain: 0.03 })
+}

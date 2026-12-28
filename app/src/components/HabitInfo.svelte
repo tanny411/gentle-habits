@@ -37,14 +37,17 @@
   {#each routines as r (r.id)}
     <section>
       <h3>{r.name} <span class="small muted">· {timeName(r)}{daysText(r.days)}</span></h3>
-      <RoutineChecklist
-        routine={r}
-        {day}
-        readonly={day > today}
-        checkable={checkable && onDay.has(r.id)}
-        notPlanned={checkable && !onDay.has(r.id)}
-        details
-      />
+      <!-- The heading already names the routine. Without steps, the list adds nothing. -->
+      {#if r.steps?.length}
+        <RoutineChecklist
+          routine={r}
+          {day}
+          readonly={day > today}
+          checkable={checkable && onDay.has(r.id)}
+          notPlanned={checkable && !onDay.has(r.id)}
+          details
+        />
+      {/if}
       <Images ownerId={r.id} choosable />
       {@render links(d.resources.filter((x) => x.ownerId === r.id))}
     </section>

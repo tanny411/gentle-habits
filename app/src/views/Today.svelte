@@ -2,11 +2,11 @@
   import { tip } from '../lib/tooltip.svelte.js'
   import { store, remove, reorder } from '../lib/store.svelte.js'
   import { longLabel, addDays, weekday, timeToMinutes } from '../lib/dates.js'
-  import { currentGroupId, dayStatus, slotStatus, slotsOf, slotsOn, slotId, timesOf, sortKey, isScheduled, planFor, checkinId } from '../lib/logic.js'
+  import { currentGroupId, dayStatus, streakInfo, slotStatus, slotsOf, slotsOn, slotId, timesOf, sortKey, isScheduled, planFor, checkinId } from '../lib/logic.js'
   import HabitCard from '../components/HabitCard.svelte'
   import RoutineChecklist from '../components/RoutineChecklist.svelte'
   import SortableList from '../components/SortableList.svelte'
-  import { celebrate } from '../lib/celebrate.svelte.js'
+  import { celebrate, celebrateFreeze } from '../lib/celebrate.svelte.js'
   import { settings } from '../lib/settings.svelte.js'
   import { plan, openPlan, dismissPlan } from '../lib/plan.svelte.js'
 
@@ -37,6 +37,19 @@
   let hideDone = $state(readSetting('hideDone', false))
   $effect(() => writeSetting('hideDone', hideDone))
   const shown = (list) => (hideDone ? list.filter((x) => x.status === 'open') : list)
+
+  // Group the cards by category. The saved order does not change, so the manual order comes back when this is off.
+  // Inside a category the manual order stays, and a drag there moves the cards only among themselves.
+  let byCategory = $state(readSetting('groupByCategory', false))
+  $effect(() => writeSetting('groupByCategory', byCategory))
+  function categoryGroups(list) {
+    const groups = d.categories
+      .map((c) => ({ id: c.id, label: `${c.emoji ?? ''} ${c.name}`, items: list.filter((x) => x.habit.categoryId === c.id) }))
+      .filter((g) => g.items.length)
+    const rest = list.filter((x) => !d.categories.some((c) => c.id === x.habit.categoryId))
+    if (rest.length) groups.push({ id: 'none', label: 'No category', items: rest })
+    return groups
+  }
 
   function go(n) {
     const target = addDays(day, n)
@@ -144,10 +157,34 @@
     const complete = new Set([...sections, anySection].filter((s) => s.total && !s.open.length).map((s) => s.group.id))
     const before = seen
     seen = { day, finished, complete }
+    const silent = gotFreeze()
     if (before.day !== day) return
-    if ([...complete].some((id) => !before.complete.has(id))) celebrate('big')
-    else if ([...finished].some((id) => !before.finished.has(id))) celebrate('small')
+    if ([...complete].some((id) => !before.complete.has(id))) celebrate('big', { silent })
+    else if ([...finished].some((id) => !before.finished.has(id))) celebrate('small', { silent })
   })
+
+  // A habit that earns a new streak freeze gets its own message.
+  // The freezes are counted up to today for every day you look at. A Done on a past day can move the 7th day to a later day.
+  // Therefore the check compares the number of freezes, not the day that earned one.
+  // The message shows the streak on the newest day that earned a freeze. Missed days after it can make today's streak 0.
+  let freezesBefore = null
+  function gotFreeze() {
+    const last = day > today ? day : today
+    const infos = new Map(d.habits.filter((h) => !h.hidden).map((h) => [h.id, streakInfo(h, d, last)]))
+    const before = freezesBefore
+    freezesBefore = new Map([...infos].map(([id, info]) => [id, info.earned]))
+    if (!before) return false
+    const earned = []
+    for (const h of d.habits) {
+      const info = infos.get(h.id)
+      const old = before.get(h.id)
+      if (!info || !old || info.earned.size <= old.size) continue
+      const newest = [...info.earned].filter((x) => !old.has(x)).sort().at(-1)
+      earned.push({ name: h.name, streak: info.values.get(newest) })
+    }
+    if (earned.length) celebrateFreeze(earned)
+    return earned.length > 0
+  }
 
   // In the evening, offer to plan tomorrow. Evening starts with the second-to-last time of day.
   const tomorrow = $derived(addDays(today, 1))
@@ -165,7 +202,7 @@
 
   const subtitle = $derived(
     isToday
-      ? 'Just the next small thing. Nothing else needs your attention right now.'
+      ? ''
       : future
         ? 'Looking ahead. You can see the plan for this day.'
         : 'Looking back. You can still mark habits and steps for this day.',
@@ -187,7 +224,7 @@
       <a class="small back" href="#today">Back to today</a>
     {/if}
   </div>
-  <p class="muted">{subtitle}</p>
+  {#if subtitle}<p class="muted">{subtitle}</p>{/if}
 </header>
 
 {#if offerPlan}
@@ -204,6 +241,12 @@
     <input type="checkbox" bind:checked={hideDone} />
     Hide done
   </label>
+  {#if d.categories.length}
+    <label class="row small muted toggle">
+      <input type="checkbox" bind:checked={byCategory} />
+      Group by category
+    </label>
+  {/if}
   {#if hideDone && everything.finished.length}
     <span class="small muted">· {everything.finished.length} done and hidden</span>
   {/if}
@@ -280,6 +323,17 @@
 {/snippet}
 
 {#snippet cards(list, withTime)}
+  {#if byCategory && d.categories.length}
+    {#each categoryGroups(list) as g (g.id)}
+      <h3 class="cat-head">{g.label}</h3>
+      {@render sortable(g.items, withTime)}
+    {/each}
+  {:else}
+    {@render sortable(list, withTime)}
+  {/if}
+{/snippet}
+
+{#snippet sortable(list, withTime)}
   <SortableList items={list} key={(x) => x.id} onreorder={reorder}>
     {#snippet item(x)}{@render card(x, withTime)}{/snippet}
   </SortableList>
@@ -393,6 +447,13 @@
   .count {
     font-size: 0.8rem;
     color: var(--muted);
+  }
+
+  .cat-head {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0.5rem 0 -0.25rem;
   }
 
   .count.all {

@@ -2,25 +2,36 @@
   import { store, save, patch, remove, setOrder } from '../lib/store.svelte.js'
   import { newId } from '../lib/db.js'
   import { WEEKDAYS, WEEK_ORDER, daysList } from '../lib/dates.js'
-  import { timesOf, timesLabel, targetOf, slotsOf } from '../lib/logic.js'
+  import { timesOf, timesLabel, targetOf, slotsOf, isMood, onePerDay } from '../lib/logic.js'
   import TimeChips from './TimeChips.svelte'
   import RoutineDialog from './RoutineDialog.svelte'
   import SortableList from './SortableList.svelte'
-  import Resources from './Resources.svelte'
-  import Images from './Images.svelte'
+  import Extras from './Extras.svelte'
 
   let { habit, onclose } = $props()
 
   const d = $derived(store.data)
-  const resources = $derived(d.resources.filter((r) => r.ownerId === habit.id))
   let newBackup = $state('')
 
   const routines = $derived(d.routines.filter((r) => r.habitId === habit.id))
   // A counter has one count for each day. Therefore it keeps only one time of day.
   const isCounter = $derived(!!targetOf(habit))
+  // A mood habit has one mood for each day. Therefore it also keeps only one time of day.
+  const mood = $derived(isMood(habit))
+  const single = $derived(onePerDay(habit))
+  const type = $derived(isCounter ? 'counter' : mood ? 'mood' : 'normal')
   function makeCounter() {
     if (isCounter) return
-    set({ target: 5, groupIds: timesOf(habit, d).slice(0, 1), groupId: undefined })
+    set({ target: 5, kind: null, groupIds: timesOf(habit, d).slice(0, 1), groupId: undefined })
+  }
+  function makeMood() {
+    if (mood) return
+    set({ kind: 'mood', target: null, groupIds: timesOf(habit, d).slice(0, 1), groupId: undefined })
+  }
+  const TYPE_HINT = {
+    normal: 'Mark the habit as done once, or once for each time of day.',
+    counter: 'Tap +1 during the day. The habit is done when the count reaches the max.',
+    mood: 'Choose how you feel once a day, from 😞 to 😄. You can add a note about why. A chosen mood counts for the streak.',
   }
 
   // With timed routines, each routine time has its own Done.
@@ -79,16 +90,17 @@
   <div class="field">
     Type
     <div class="row" role="radiogroup" aria-label="Type">
-      <button type="button" role="radio" aria-checked={!isCounter} class={['chip', { on: !isCounter }]} onclick={() => set({ target: null })}>
+      <button type="button" role="radio" aria-checked={type === 'normal'} class={['chip', { on: type === 'normal' }]} onclick={() => set({ target: null, kind: null })}>
         ✓ Normal
       </button>
       <button type="button" role="radio" aria-checked={isCounter} class={['chip', { on: isCounter }]} onclick={makeCounter}>
         🔢 Counter
       </button>
+      <button type="button" role="radio" aria-checked={mood} class={['chip', { on: mood }]} onclick={makeMood}>
+        🙂 Mood
+      </button>
     </div>
-    <span class="small muted">
-      {isCounter ? 'Tap +1 during the day. The habit is done when the count reaches the max.' : 'Mark the habit as done once, or once for each time of day.'}
-    </span>
+    <span class="small muted">{TYPE_HINT[type]}</span>
   </div>
 
   {#if isCounter}
@@ -105,8 +117,8 @@
   {/if}
 
   <div class="field">
-    {isCounter ? 'Time of day' : 'Times of day (each time has its own Done)'}
-    <TimeChips record={habit} emptyLabel="🕒 Any time" single={isCounter} onchange={(ids) => set({ groupIds: ids, groupId: undefined })} />
+    {single ? 'Time of day' : 'Times of day (each time has its own Done)'}
+    <TimeChips record={habit} emptyLabel="🕒 Any time" {single} onchange={(ids) => set({ groupIds: ids, groupId: undefined })} />
   </div>
 
   <div class="row">
@@ -119,7 +131,7 @@
     </label>
   </div>
 
-  {#if hasTimed && !isCounter}
+  {#if hasTimed && !single}
     <p class="small muted note">
       Some routines of this habit have their own times. Each routine shows at its times with its own Done.
       Routines set to "Same as the habit" use the times above.
@@ -139,6 +151,8 @@
     </div>
   </div>
 
+  <!-- Any mood counts for a mood habit. Therefore it has no backups. -->
+  {#if !mood}
   <div class="field">
     Backups (a smaller version that still counts)
     <div class="row">
@@ -154,6 +168,7 @@
       <button type="submit">Add backup</button>
     </form>
   </div>
+  {/if}
 
   <div class="field">
     Routines (lists of steps for this habit)
@@ -170,15 +185,7 @@
     <div><button class="small" onclick={addRoutine}>+ Add routine</button></div>
   </div>
 
-  <div class="field">
-    Images
-    <Images ownerId={habit.id} editable choosable name={habit.name} />
-  </div>
-
-  <div class="field">
-    Notes for this habit
-    <Resources {resources} ownerId={habit.id} />
-  </div>
+  <Extras ownerId={habit.id} name={habit.name} choosable />
 
   <label class="row hide">
     <input type="checkbox" checked={!!habit.hidden} onchange={(e) => set({ hidden: e.target.checked })} />

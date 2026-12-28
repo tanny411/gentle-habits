@@ -133,8 +133,10 @@
     return r === null ? '–' : `${Math.round(r * 100)}%`
   }
 
+  // Used freezes show as frozen squares in the grid. Therefore the row shows only the saved ones.
   function freezeTip(h) {
-    return `${h.freezes} ${h.freezes === 1 ? 'freeze' : 'freezes'} saved`
+    const used = h.frozenInRange.length
+    return `${h.freezes} ${h.freezes === 1 ? 'freeze' : 'freezes'} saved${used ? ` · ${used} used in this range` : ''}`
   }
 
 
@@ -256,7 +258,7 @@
             <span class="small muted">
               <span {@attach tip('Best streak in this range')}>best {h.best}</span> ·
               <span {@attach tip(`Current streak · ${pct(h.rate)} done in this range`)}>🔥 {h.current}</span>
-              {#if h.freezes || h.frozenInRange.length}
+              {#if h.freezes}
                 · <span {@attach tip(freezeTip(h))}>🧊 {h.freezes}</span>
               {/if}
             </span>

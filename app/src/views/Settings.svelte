@@ -1,6 +1,6 @@
 <script>
   import { settings, setSetting } from '../lib/settings.svelte.js'
-  import { celebrate } from '../lib/celebrate.svelte.js'
+  import { celebrate, celebrateFreeze } from '../lib/celebrate.svelte.js'
   import { unlockAudio } from '../lib/sounds.js'
   import { exportFile } from '../lib/sync.js'
   import { deleteHistory, deleteEverything } from '../lib/reset.js'
@@ -51,6 +51,7 @@
   <div class="row">
     <button onclick={tryIt}>Try it</button>
     <button class="quiet small" onclick={() => (unlockAudio(), celebrate('big'))}>Try the big one</button>
+    <button class="quiet small" onclick={() => (unlockAudio(), celebrateFreeze([{ name: 'your habit', streak: 7 }]))}>Try the streak freeze</button>
   </div>
   <p class="small muted">The step timer bell plays when Sounds is on.</p>
 </section>

@@ -9,6 +9,7 @@
   import Tooltip from './components/Tooltip.svelte'
   import HabitSheet from './components/HabitSheet.svelte'
   import Celebration from './components/Celebration.svelte'
+  import FreezeNews from './components/FreezeNews.svelte'
   import TimerPill from './components/TimerPill.svelte'
   import PlanTomorrow from './components/PlanTomorrow.svelte'
   import DayDetail from './components/DayDetail.svelte'
@@ -41,6 +42,7 @@
 <Tooltip />
 {#if store.data.ready}<HabitSheet /><PlanTomorrow /><DayDetail />{/if}
 <Celebration />
+<FreezeNews />
 <TimerPill />
 
 <div class="shell">

@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie'
 import { db, TABLES, DEMO } from './db.js'
-import { seedDemo, seedDemoRoutines, seedDemoExtras, seedDemoStepExtras, seedDemoTimes, seedDemoCounter } from './demo.js'
+import { seedDemo, seedDemoRoutines, seedDemoExtras, seedDemoStepExtras, seedDemoTimes, seedDemoCounter, seedDemoMood } from './demo.js'
 import { today, minutesNow } from './dates.js'
 import { stepLogId, reorderChanges, computeSlots, orderableItems } from './logic.js'
 import { seedIfEmpty } from './seed.js'
@@ -35,6 +35,7 @@ export async function startStore() {
     await seedDemoStepExtras()
     await seedDemoTimes(today())
     await seedDemoCounter(today())
+    await seedDemoMood(today())
   }
   liveQuery(() =>
     db.transaction('r', TABLES, async () => {

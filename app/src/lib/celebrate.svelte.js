@@ -1,5 +1,5 @@
 import { settings } from './settings.svelte.js'
-import { playSmall, playBig, playTimerEnd } from './sounds.js'
+import { playSmall, playBig, playTimerEnd, playFreeze } from './sounds.js'
 
 // A short celebration: emojis that float up the screen, and a sound.
 // kind is 'small' (one habit), 'big' (a whole time of day) or 'timer' (a step timer ended).
@@ -20,8 +20,9 @@ let nextId = 1
 
 const rand = (a, b) => a + Math.random() * (b - a)
 
-export function celebrate(kind = 'small') {
-  if (settings.sounds) {
+// silent leaves out the sound, so that it does not play over another sound at the same moment.
+export function celebrate(kind = 'small', { silent = false } = {}) {
+  if (settings.sounds && !silent) {
     if (kind === 'big') playBig()
     else if (kind === 'timer') playTimerEnd()
     else playSmall()
@@ -51,4 +52,23 @@ export function celebrate(kind = 'small') {
     const i = bursts.findIndex((b) => b.id === id)
     if (i >= 0) bursts.splice(i, 1)
   }, 2600)
+}
+
+// A large ice cube with a message, for a habit that has just earned a streak freeze.
+// The message also shows without animations, because it tells the person something new.
+// habits is a list of { name, streak }.
+export const freezeNews = $state({ habits: [], id: 0 })
+let freezeTimer = null
+
+export function celebrateFreeze(habits) {
+  if (settings.sounds) playFreeze()
+  freezeNews.habits = habits
+  freezeNews.id++
+  clearTimeout(freezeTimer)
+  freezeTimer = setTimeout(() => (freezeNews.habits = []), 4200)
+}
+
+export function closeFreezeNews() {
+  clearTimeout(freezeTimer)
+  freezeNews.habits = []
 }

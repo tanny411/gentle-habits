@@ -13,7 +13,7 @@
     <li><strong>Today:</strong> today does not break a streak while it is still open.</li>
     <li>
       <strong>🧊 Streak freezes:</strong> a habit earns one freeze for every {DAYS_PER_FREEZE} days done. You can save
-      as many as you earn. A freeze covers one missed day, so the streak does not break. At most {FREEZES_PER_WEEK}
+      as many as you earn. A freeze covers one missed day, so the streak does not break. The covered day does not add to the streak. At most {FREEZES_PER_WEEK}
       freezes can be used in one week, from Monday to Sunday.
     </li>
     <li><strong>Percentages:</strong> the part of the planned days that were done. For a counter, a day below the max counts as a part, for example 3 of 5.</li>

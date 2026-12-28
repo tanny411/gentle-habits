@@ -1,7 +1,8 @@
 <script>
   import { tip } from '../lib/tooltip.svelte.js'
-  import { store, save, remove } from '../lib/store.svelte.js'
-  import { checkinId, streak, routinesFor, timesOf, dayProgress, targetOf, countOf, slotsOf } from '../lib/logic.js'
+  import { store, save, patch, remove } from '../lib/store.svelte.js'
+  import { checkinId, streak, routinesFor, timesOf, dayProgress, targetOf, countOf, slotsOf, isMood } from '../lib/logic.js'
+  import { MOODS, moodOf } from '../lib/mood.js'
   import { openCard } from '../lib/card.svelte.js'
   import RoutineChecklist from './RoutineChecklist.svelte'
   import ImageTile from './ImageTile.svelte'
@@ -46,13 +47,68 @@
     })
   }
 
-  function step(by) {
-    const next = Math.max(0, count + by)
+  // A mood habit: a chosen face saves the mood and makes the day done. The note is kept when the mood changes.
+  // An undone check-in is only marked as deleted. Its old note is not shown again.
+  const mood = $derived(isMood(habit))
+  const moodNow = $derived(checkin && !checkin.deleted && checkin.status === 'done' ? moodOf(checkin.mood) : null)
+  function pickMood(value) {
+    if (checkin) patch('checkins', checkin, (cur) => ({ status: 'done', mood: value, backup: null, note: cur.deleted ? '' : (cur.note ?? ''), deleted: false }))
+    else mark('done', null, { mood: value, note: '' })
+  }
+  function setNote(text) {
+    if (checkin) patch('checkins', checkin, { note: text.trim() })
+  }
+
+  function setCount(next) {
     if (next === 0) {
       if (checkin) remove('checkins', checkin)
       return
     }
     mark(next >= target ? 'done' : 'progress', null, { count: next })
+  }
+
+  // Press and hold repeats the step. It waits a moment first, then goes faster.
+  // The value is kept here, because the saved count updates a moment after each save.
+  // Holding +1 stops at the target. A new press can still go past it.
+  function repeat(by) {
+    return (button) => {
+      let timer = null
+      let value = 0
+      const stop = () => {
+        clearTimeout(timer)
+        timer = null
+      }
+      function tick(wait) {
+        value = Math.max(0, value + by)
+        setCount(value)
+        if (value === 0 || (by > 0 && value === target)) return stop()
+        timer = setTimeout(() => tick(wait > 150 ? 150 : Math.max(60, wait * 0.9)), wait)
+      }
+      function start(e) {
+        if (e.button !== 0 || button.disabled) return
+        e.preventDefault()
+        stop()
+        value = count
+        tick(450)
+      }
+      // A click from the keyboard has detail 0. A pointer click was already counted by start.
+      const keyClick = (e) => e.detail === 0 && setCount(Math.max(0, count + by))
+      const noMenu = (e) => e.preventDefault()
+      button.addEventListener('pointerdown', start)
+      button.addEventListener('click', keyClick)
+      button.addEventListener('contextmenu', noMenu)
+      // The button can become disabled while it is held. Then it gets no pointer events, so the window listens too.
+      for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stop)
+      button.addEventListener('pointerleave', stop)
+      return () => {
+        stop()
+        button.removeEventListener('pointerdown', start)
+        button.removeEventListener('click', keyClick)
+        button.removeEventListener('contextmenu', noMenu)
+        button.removeEventListener('pointerleave', stop)
+        for (const type of ['pointerup', 'pointercancel', 'blur']) window.removeEventListener(type, stop)
+      }
+    }
   }
 </script>
 
@@ -82,23 +138,55 @@
     {#if target}
       <div class="counter">
         <div class="row">
-          <button class="primary plus" onclick={() => step(1)} disabled={readonly}>+1{habit.unit ? ` ${habit.unit}` : ''}</button>
+          <button class="primary plus hold" {@attach repeat(1)} disabled={readonly} {@attach tip('Press and hold to add more')}>+1{habit.unit ? ` ${habit.unit}` : ''}</button>
           <span class="count"><strong>{count}</strong> / {target}</span>
-          <button class="quiet small" onclick={() => step(-1)} disabled={readonly || count === 0} aria-label="One less">−1</button>
+          <button class="quiet small hold" {@attach repeat(-1)} disabled={readonly || count === 0} aria-label="One less">−1</button>
         </div>
         <span class="bar"><span class="fill" style:width={`${Math.min(count / target, 1) * 100}%`}></span></span>
       </div>
     {/if}
 
+    {#if mood}
+      <div class="mood">
+        <div class="faces" role="radiogroup" aria-label="Mood">
+          {#each MOODS as m (m.value)}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={moodNow?.value === m.value}
+              class={['face', { on: moodNow?.value === m.value }]}
+              disabled={readonly}
+              onclick={() => pickMood(m.value)}
+              aria-label={m.label}
+              {@attach tip(m.label)}
+            >
+              <span class="emoji" aria-hidden="true">{m.face}</span>
+              <span class="small">{m.label}</span>
+            </button>
+          {/each}
+        </div>
+        {#if moodNow}
+          <textarea
+            class="note"
+            rows="2"
+            value={checkin.note ?? ''}
+            placeholder="Why do you feel this way? (optional)"
+            aria-label="Why do you feel this way?"
+            onchange={(e) => setNote(e.target.value)}
+          ></textarea>
+        {/if}
+      </div>
+    {/if}
+
     <div class="row actions">
       {#if finished}
-        <span class="done-badge">✓ {status === 'backup' ? `Backup: ${checkin?.backup ?? ''}` : 'Done'}</span>
+        <span class="done-badge">✓ {status === 'backup' ? `Backup: ${checkin?.backup ?? ''}` : moodNow ? `${moodNow.face} ${moodNow.label}` : 'Done'}</span>
         <button class="quiet small" onclick={() => remove('checkins', checkin)}>undo</button>
       {:else if readonly}
         <span class="small muted">Planned</span>
       {:else}
-        {#if !target}<button class="primary" onclick={() => mark('done')}>Done</button>{/if}
-        {#each habit.backups ?? [] as b (b)}
+        {#if !target && !mood}<button class="primary" onclick={() => mark('done')}>Done</button>{/if}
+        {#each mood ? [] : (habit.backups ?? []) as b (b)}
           <button onclick={() => mark('backup', b)} {@attach tip('Counts for the streak')}>
             Backup: {b}
           </button>
@@ -258,6 +346,58 @@
 
   .plus {
     min-width: 5rem;
+  }
+
+  .mood {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
+
+  /* Five equal columns, so that the faces fit in one row on a phone. */
+  .faces {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .face {
+    display: grid;
+    justify-items: center;
+    gap: 0.1rem;
+    padding: 0.4rem 0.1rem;
+    border-radius: 12px;
+    color: var(--muted);
+  }
+
+  .face .emoji {
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+
+  .face.on {
+    background: color-mix(in srgb, var(--tone) 25%, transparent);
+    border-color: var(--tone);
+    color: var(--text);
+  }
+
+  .face:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .note {
+    width: 100%;
+    resize: vertical;
+    font: inherit;
+  }
+
+  /* A long press on a phone must not select text or open a menu. */
+  .hold {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
 
   .counter button:disabled {

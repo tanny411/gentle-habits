@@ -338,3 +338,36 @@ export async function seedDemoCounter(today) {
     await setMeta('demoCounterSeeded', true)
   })
 }
+
+// A mood habit with made-up moods and a few notes.
+export async function seedDemoMood(today) {
+  if (await getMeta('demoMoodSeeded')) return
+  const now = Date.now()
+  const rnd = random(31)
+  const start = addDays(today, -60)
+  // Notes for low, middle and high moods, so that each note fits its mood.
+  const notes = [
+    ['Headache most of the day.', 'Too many meetings. Tired by the evening.'],
+    ['Rainy and quiet. Not bad, not great.', 'A slow day. Nothing special.'],
+    ['Long walk with a friend.', 'Finished a hard task. Proud of it.', 'Slept well and had a slow breakfast.'],
+  ]
+  const pick = (list) => list[Math.floor(rnd() * list.length)]
+  const checkins = []
+  for (let day = start; day < today; day = addDays(day, 1)) {
+    if (rnd() < 0.15) continue
+    const mood = Math.min(5, Math.max(1, Math.round(2.4 + rnd() * 2.8)))
+    checkins.push({
+      id: checkinId('demo-hab-mood', day), habitId: 'demo-hab-mood', routineId: null, time: null, date: day,
+      status: 'done', mood, note: rnd() < 0.4 ? pick(notes[mood <= 2 ? 0 : mood === 3 ? 1 : 2]) : '', backup: null, deleted: false, updatedAt: now,
+    })
+  }
+  const habit = {
+    id: 'demo-hab-mood', name: 'How do I feel today?', kind: 'mood', groupIds: ['grp-night'], categoryId: 'cat-mind',
+    order: 0, backups: [], days: [0, 1, 2, 3, 4, 5, 6], createdOn: start, updatedAt: now,
+  }
+  await db.transaction('rw', db.habits, db.checkins, db.meta, async () => {
+    await db.habits.put(habit)
+    await db.checkins.bulkPut(checkins)
+    await setMeta('demoMoodSeeded', true)
+  })
+}

@@ -34,12 +34,12 @@
         <h2>Routine</h2>
         <button class="quiet close" onclick={close} aria-label="Close">✕</button>
       </div>
-      <RoutineEditor {routine} ondelete={close} />
-      <div class="row end">
-        <span class="small muted">Changes are saved as you type.</span>
-        <span class="grow"></span>
-        <button class="primary" onclick={close}>Done</button>
-      </div>
+      <p class="small muted saved">Changes are saved as you type.</p>
+      <RoutineEditor {routine} ondelete={close}>
+        {#snippet footer()}
+          <button class="primary" onclick={close}>Done</button>
+        {/snippet}
+      </RoutineEditor>
     </div>
   {/if}
 </dialog>
@@ -78,12 +78,7 @@
     padding: 0.2rem 0.5rem;
   }
 
-  .end {
-    border-top: 1px solid var(--line);
-    padding-top: 0.75rem;
-  }
-
-  .grow {
-    flex: 1;
+  .saved {
+    margin: -0.75rem 0 0;
   }
 </style>

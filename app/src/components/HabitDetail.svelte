@@ -1,7 +1,8 @@
 <script>
   import { store } from '../lib/store.svelte.js'
   import { addDays, parseDay, toDayStr, shortLabel, weekday, WEEKDAYS, daysList } from '../lib/dates.js'
-  import { checkinId, timesLabel, FREEZES_PER_WEEK } from '../lib/logic.js'
+  import { checkinId, timesLabel, FREEZES_PER_WEEK, isMood } from '../lib/logic.js'
+  import { MOODS, moodOf } from '../lib/mood.js'
   import { daysBetween, habitStats, rollingRate, habitWeekdays, shade } from '../lib/stats.js'
   import { tip } from '../lib/tooltip.svelte.js'
   import TrendChart from './TrendChart.svelte'
@@ -69,8 +70,22 @@
     return `${shortLabel(c.day)}: ${share}`
   }
 
+  // The mood of each day in the range, newest first. Days without a chosen mood are left out.
+  const moods = $derived.by(() => {
+    if (!isMood(habit)) return []
+    return days
+      .map((day) => ({ day, c: d.checkinByKey.get(checkinId(habit.id, day)) }))
+      .filter(({ c }) => c && !c.deleted && c.status === 'done' && moodOf(c.mood))
+      .map(({ day, c }) => ({ day, mood: moodOf(c.mood), note: c.note ?? '' }))
+      .reverse()
+  })
+  const moodByDay = $derived(new Map(moods.map((x) => [x.day, x.mood])))
+  // A long list shows the newest days first. The rest opens with a button.
+  let allMoods = $state(false)
+
   function cellTip(c) {
-    const text = dayText(c)
+    const m = moodByDay.get(c.day)
+    const text = m ? `${shortLabel(c.day)}: ${m.face} ${m.label}` : dayText(c)
     return c.frozen ? `${text} · covered by a freeze` : text
   }
 
@@ -155,6 +170,37 @@
   {/if}
 </section>
 
+{#if isMood(habit)}
+  <section class="card block">
+    <h2 class="h">Mood</h2>
+    {#if moods.length}
+      <p class="row small mood-counts">
+        {#each MOODS as m (m.value)}
+          <span {@attach tip(`${m.label}: ${moods.filter((x) => x.mood.value === m.value).length} days`)}>
+            {m.face} {moods.filter((x) => x.mood.value === m.value).length}
+          </span>
+        {/each}
+      </p>
+      <ul class="mood-list">
+        {#each allMoods ? moods : moods.slice(0, 14) as x (x.day)}
+          <li>
+            <span class="face" aria-hidden="true">{x.mood.face}</span>
+            <span>
+              <span class="small muted">{shortLabel(x.day)} · {x.mood.label}</span>
+              {#if x.note}<span class="mood-note">{x.note}</span>{/if}
+            </span>
+          </li>
+        {/each}
+      </ul>
+      {#if moods.length > 14}
+        <button class="quiet small" onclick={() => (allMoods = !allMoods)}>{allMoods ? 'Show fewer' : `Show all ${moods.length} days`}</button>
+      {/if}
+    {:else}
+      <p class="small muted">No moods in this range yet.</p>
+    {/if}
+  </section>
+{/if}
+
 <div class="two">
   <section class="card block">
     <h2 class="h">By day of the week</h2>
@@ -227,6 +273,36 @@
 {/snippet}
 
 <style>
+  .mood-counts {
+    gap: 0.9rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .mood-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .mood-list li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.6rem;
+    align-items: start;
+  }
+
+  .mood-list .face {
+    font-size: 1.4rem;
+    line-height: 1.2;
+  }
+
+  .mood-note {
+    display: block;
+    white-space: pre-wrap;
+  }
+
   .back {
     display: inline-block;
     margin-bottom: 0.75rem;

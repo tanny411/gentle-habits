@@ -7,7 +7,6 @@
   import Resources from '../components/Resources.svelte'
   import { tip } from '../lib/tooltip.svelte.js'
   import { slotsOf, timesOf, timesLabel } from '../lib/logic.js'
-  import { addPicturesToAll } from '../lib/pictures.js'
 
   const d = $derived(store.data)
   const COLORS = ['sage', 'lavender', 'sky', 'rose', 'sand']
@@ -26,14 +25,6 @@
     if (openColorId && (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest?.('.color-wrap'))) openColorId = null
   }
 
-  let adding = $state(false)
-  let pictureMessage = $state('')
-  async function addPictures() {
-    adding = true
-    const n = await addPicturesToAll(d)
-    adding = false
-    pictureMessage = n ? `Added ${n} ${n === 1 ? 'picture' : 'pictures'}.` : 'Nothing new to add. Everything with a matching name already has a picture.'
-  }
 
   // A habit with routines at several times, or with no time, is listed under "Any time".
   const multi = (h) => slotsOf(h, d).length > 0
@@ -93,12 +84,6 @@
 <header class="head">
   <h1>Habits</h1>
   <p class="muted">Change anything here. Your history stays safe.</p>
-  <div class="row pictures">
-    <button class="small" onclick={addPictures} disabled={adding} {@attach tip('Adds a matching drawing to habits, routines and steps that have no picture yet')}>
-      🎨 {adding ? 'Adding…' : 'Add pictures'}
-    </button>
-    {#if pictureMessage}<span class="small muted">{pictureMessage}</span>{/if}
-  </div>
 </header>
 
 <section class="stack">
@@ -206,10 +191,6 @@
 </section>
 
 <style>
-  .pictures {
-    margin-top: 0.6rem;
-  }
-
   .head {
     margin-bottom: 1.25rem;
   }
